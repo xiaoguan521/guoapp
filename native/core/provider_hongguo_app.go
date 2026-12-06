@@ -44,6 +44,9 @@ type hongguoAppClient struct {
 	catalogMu            sync.Mutex
 	deviceMu             sync.Mutex
 	registerPausedUntil  time.Time
+	v5Routes             *hongguoV5RouteHealth
+	v5IdentitySucceeded  bool
+	v5IdentityRotatedAt  time.Time
 	baseURL              string
 	state                hongguoCatalogState
 	details              map[string]hongguoDetailEntry
@@ -60,7 +63,8 @@ type hongguoAppClient struct {
 func (downloader *Downloader) hongguoClient() *hongguoAppClient {
 	downloader.hongguoOnce.Do(func() {
 		downloader.hongguo = &hongguoAppClient{
-			baseURL: hongguoAppBaseURL,
+			baseURL:  hongguoAppBaseURL,
+			v5Routes: newHongguoV5RouteHealth(),
 			state:   hongguoCatalogState{Version: 1, DeviceID: newHongguoDeviceID(), InstallID: newHongguoDeviceID(), Feeds: map[string]hongguoCatalogCursor{}},
 			details: map[string]hongguoDetailEntry{}, pending: map[string]*hongguoDetailCall{},
 			searches: map[string]hongguoSearchEntry{}, searchPending: map[string]*hongguoSearchCall{},

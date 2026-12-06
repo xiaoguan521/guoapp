@@ -44,7 +44,35 @@ func hongguoFallbackAPI(model map[string]any) (string, error) {
 	return "", errors.New("红果 fallback_api 嵌套过深")
 }
 
+func hongguoFallbackCodecCandidates(address string) []string {
+	parsed, err := url.Parse(address)
+	if err != nil || parsed.Query().Get("codec_type") != "" {
+		return []string{address}
+	}
+	candidates := []string{address}
+	for _, codec := range []string{"1", "3"} {
+		query := parsed.Query()
+		query.Set("codec_type", codec)
+		next := *parsed
+		next.RawQuery = query.Encode()
+		candidates = append(candidates, next.String())
+	}
+	return candidates
+}
+
 func (downloader *Downloader) fetchHongguoFallbackVideoData(ctx context.Context, address string) (map[string]any, error) {
+	var lastErr error
+	for _, candidate := range hongguoFallbackCodecCandidates(address) {
+		data, err := downloader.fetchHongguoFallbackVideoDataOnce(ctx, candidate)
+		if err == nil {
+			return data, nil
+		}
+		lastErr = err
+	}
+	return nil, lastErr
+}
+
+func (downloader *Downloader) fetchHongguoFallbackVideoDataOnce(ctx context.Context, address string) (map[string]any, error) {
 	parsed, err := url.Parse(address)
 	if err != nil || !hongguoAllowedFallbackURL(parsed) {
 		return nil, errors.New("红果备用播放地址无效")
