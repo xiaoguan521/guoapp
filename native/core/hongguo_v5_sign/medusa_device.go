@@ -3,11 +3,11 @@
 package hongguo_v5_sign
 
 import (
+	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/binary"
 	"sync"
-	"sync/atomic"
-	"time"
 )
 
 // MedusaDevice is the phone a request claims to come from. With it,
@@ -18,10 +18,12 @@ import (
 // Only the layout and the values the request itself states (model, brand,
 // OS and app version) are known. The storage, memory and install-time
 // fields are plausible values derived from the device ID, so one device
-// reports the same ones in every process. What the app fills with data
-// this package cannot produce (two device tokens, field 15's fifth
-// counter, environment fields 2, 3, 5, 13, 16, 17, 22 and 23, the board
-// names) stays absent or "!notset!".
+// reports the same ones in every process. The two device tokens (message
+// field 16 and device-block field 5) are one per-process random value, 'A'
+// plus a base64url nonce, generated here and never copied from another
+// device. What the app fills with data this package cannot produce
+// (environment fields 16, 17, 22 and 23, the board names) stays absent or
+// "!notset!".
 type MedusaDevice struct {
 	AppVersion, Model, Brand, OSVersion string
 	// InstallMillis is when the app was installed (environment device
@@ -45,14 +47,48 @@ var (
 	// medusaDeviceFlags is message field 10 on a real device. Its first two
 	// bytes are also bytes 4 and 5 of x-gorgon.
 	medusaDeviceFlags = []byte{0x04, 0x05, 0, 0, 0, 0, 0, 0}
+	// medusaZeroFlags is message field 10 in current app requests: 8 zero
+	// bytes (hongguoTV 0.16.33 medusaV5).
+	medusaZeroFlags = []byte{0, 0, 0, 0, 0, 0, 0, 0}
 )
 
 // flags is message field 10.
 func (env MedusaEnv) flags() []byte {
+	if env.FlagsMode == MedusaFlagsZero {
+		return medusaZeroFlags
+	}
 	if env.Device != nil {
 		return medusaDeviceFlags
 	}
 	return medusaEmulatorFlags
+}
+
+var (
+	medusaTokenOnce  sync.Once
+	medusaTokenValue string
+)
+
+// processDeviceToken is the per-process device token the official app's
+// medusa plaintext embeds (message field 16 and device-block field 5):
+// 'A' plus the base64url nonce the process drew at cold start, 25
+// characters in total. It is drawn once per process from crypto/rand and
+// never copied from another device's captured value.
+func processDeviceToken() string {
+	medusaTokenOnce.Do(func() {
+		var raw [18]byte
+		_, _ = rand.Read(raw[:])
+		medusaTokenValue = "A" + base64.RawURLEncoding.EncodeToString(raw[:])
+	})
+	return medusaTokenValue
+}
+
+// deviceToken is the token this environment signs with: an explicit
+// MedusaEnv.DeviceToken when set, else the process token.
+func (env MedusaEnv) deviceToken() string {
+	if env.DeviceToken != "" {
+		return env.DeviceToken
+	}
+	return processDeviceToken()
 }
 
 // medusaDeviceOf reads the device a signed query describes. It returns nil
@@ -80,18 +116,6 @@ func medusaDeviceOf(query, deviceID string) *MedusaDevice {
 	}
 }
 
-var (
-	medusaCounterOnce sync.Once
-	medusaCounter     atomic.Int64
-)
-
-// nextMedusaCount is message field 15's first counter: on a device it grows
-// by one with each signature of the process.
-func nextMedusaCount() int64 {
-	medusaCounterOnce.Do(func() { medusaCounter.Store(20 + time.Now().UnixNano()%100) })
-	return medusaCounter.Add(1)
-}
-
 // medusaV5DeviceBlock is environment field 12 in a real device's layout.
 func medusaV5DeviceBlock(deviceID string, env MedusaEnv, nowMillis int64) []byte {
 	d := env.Device
@@ -105,7 +129,7 @@ func medusaV5DeviceBlock(deviceID string, env MedusaEnv, nowMillis int64) []byte
 		protoSInt(1, 1),
 		protoString(3, appID),
 		protoString(4, deviceID),
-		protoString(5, notSet),
+		protoString(5, env.deviceToken()),
 		protoString(6, noPerm),
 		protoSInt(7, noPermInt),
 		protoSInt(8, noPermInt),

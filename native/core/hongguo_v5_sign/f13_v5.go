@@ -9,6 +9,37 @@ func f13V5Variant(querySM3 [32]byte, bodyMD5 [16]byte, ts uint32) uint32 {
 	return getIV(getIV(getIV(0x20230928, querySM3[:]), bodyMD5[:]), le32(ts)) & 15
 }
 
+// f13V5PreferredVariant is the field-13 variant playback signs with.
+// hongguoTV 0.16.33 (N3urda/hongguoTV d38668e) only ever emits branch 12:
+// its hashF13 requires (iv & 15) == 12 in mobileV5 mode. Variant 5 stays
+// as a fallback; openhongguo claims it works, but hongguoTV's live
+// verification only covers 12.
+const f13V5PreferredVariant = 12
+
+// searchF13Ticket scans _rticket offsets 0..bound-1, calling variantAt for
+// each, and returns the offset to sign with: the first offset selecting
+// variant 12, or when none does, the first offset selecting variant 5.
+// It returns false when no offset selects either variant.
+func searchF13Ticket(bound int64, variantAt func(offset int64) (uint32, bool)) (int64, bool) {
+	fallback := int64(-1)
+	for offset := int64(0); offset < bound; offset++ {
+		variant, ok := variantAt(offset)
+		if !ok {
+			continue
+		}
+		if variant == f13V5PreferredVariant {
+			return offset, true
+		}
+		if variant == 5 && fallback < 0 {
+			fallback = offset
+		}
+	}
+	if fallback >= 0 {
+		return fallback, true
+	}
+	return 0, false
+}
+
 // f13V5Supported reports whether f13V5 implements the variant a request
 // selects. The SDK has 16; signers adjust _rticket until one of these comes up.
 func f13V5Supported(variant uint32) bool { return variant == 5 || variant == 12 }

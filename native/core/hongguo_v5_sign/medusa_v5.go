@@ -15,7 +15,10 @@ import (
 //
 // DefaultMedusaEnv returns the values the SDK reports under the unidbg
 // emulator (openhongguo-signer), except Status, which the service only
-// accepts with a real device's value.
+// accepts with a real device's value. The emulator's layout is the one the
+// test vectors pin; the device layout adds the hongguoTV 0.16.33
+// (N3urda/hongguoTV d38668e) alignment: zero flags, fixed counters,
+// environment fields 2/3/5/13, device tokens and the fixed JSON blob.
 type MedusaEnv struct {
 	PID, PPID    int64
 	LaunchMillis int64
@@ -23,7 +26,7 @@ type MedusaEnv struct {
 	// request timestamp (three clocks the SDK samples).
 	Clock18, Clock19, Clock20 int64
 	Channel                   string
-	// Fields of the JSON blob (message field 24).
+	// Fields of the JSON blob (message field 24) in the emulator's layout.
 	UnH, Fkd, Pd int64
 	Sts          int64
 	Lp, Fl       string
@@ -34,7 +37,28 @@ type MedusaEnv struct {
 	// Device switches the message to a real device's layout; nil keeps the
 	// emulator's.
 	Device *MedusaDevice
+	// FlagsMode selects message field 10. Legacy keeps the layout's flags
+	// ({04,05} on a device, {08} under the emulator); Zero sends 8 zero
+	// bytes, which is what current app requests use. Playback signs with
+	// Zero; the zero value is Legacy so existing callers are unchanged.
+	FlagsMode MedusaFlagsMode
+	// DeviceToken overrides the per-process device token (message field 16
+	// and device-block field 5) when set; empty uses processDeviceToken.
+	DeviceToken string
 }
+
+// MedusaFlagsMode selects the x-medusa message field 10 bytes.
+type MedusaFlagsMode int
+
+const (
+	// MedusaFlagsLegacy is the layout's flags: {04,05} on a real device,
+	// {08} under the emulator.
+	MedusaFlagsLegacy MedusaFlagsMode = iota
+	// MedusaFlagsZero is 8 zero bytes, the flags current app requests use
+	// (hongguoTV 0.16.33 medusaV5: "an all-zero envelope flag in both the
+	// protobuf and outer payload").
+	MedusaFlagsZero
+)
 
 // Message field 21 as the SDK reports it on a real device (captured from
 // the 7.4.5.32 app on 2026-11-23) and under the unidbg emulator.
@@ -84,16 +108,20 @@ type medusaV5Input struct {
 
 // newMedusaV5Input hashes the request. query is the query string that is
 // sent (without '?'); body is nil for a request without one. It returns
-// false when the request selects a field-13 variant this package lacks;
-// the caller then changes _rticket and tries again.
-func newMedusaV5Input(query string, body []byte, ts uint32) (medusaV5Input, bool) {
+// the field-13 variant the request selects, and false when it is one this
+// package lacks; the caller then changes _rticket and tries again.
+func newMedusaV5Input(query string, body []byte, ts uint32) (medusaV5Input, uint32, bool) {
 	in := medusaV5Input{querySM3: sm3Sum([]byte(query)), ts: ts}
 	if body != nil {
 		in.bodyMD5 = md5Raw(body)
 	}
+	variant := f13V5Variant(in.querySM3, in.bodyMD5, ts)
+	if !f13V5Supported(variant) {
+		return in, variant, false
+	}
 	digest, ok := f13V5(in.querySM3, in.bodyMD5, ts)
 	in.digest = digest
-	return in, ok
+	return in, variant, ok
 }
 
 // assembleMedusaV5 builds x-medusa as the v04.10.03 SDK does.
@@ -106,9 +134,13 @@ func medusaV5Message(in medusaV5Input, deviceID string, env MedusaEnv, rnd Medus
 	const unset = 694367 // message field 15's counters when the SDK has not set them
 	counters := concat(protoSInt(1, unset), protoSInt(2, unset), protoSInt(3, unset), protoSInt(5, unset))
 	var appVersion []byte
+	var deviceToken []byte
 	if env.Device != nil {
-		counters = concat(protoSInt(1, nextMedusaCount()), protoSInt(2, 5), protoSInt(3, unset), protoSInt(5, unset))
+		// Fixed counters from hongguoTV 0.16.33 medusaV5
+		// (305, 4, 694367, 1621072674).
+		counters = concat(protoSInt(1, 305), protoSInt(2, 4), protoSInt(3, unset), protoSInt(5, 1621072674))
 		appVersion = protoString(7, env.Device.AppVersion)
+		deviceToken = protoString(16, env.deviceToken())
 	}
 	return concat(
 		protoBytes(1, playbackV5Magic),
@@ -125,6 +157,7 @@ func medusaV5Message(in medusaV5Input, deviceID string, env MedusaEnv, rnd Medus
 		protoBytes(13, in.digest[:]),
 		protoBytes(14, in.querySM3[:6]),
 		protoBytes(15, counters),
+		deviceToken,
 		protoSInt(17, int64(ts)),
 		protoString(20, "none"),
 		protoSInt(21, env.Status),
@@ -145,11 +178,16 @@ func medusaV5Env(ts uint32, deviceID string, env MedusaEnv, rnd MedusaRandom) []
 		}
 		return concat(
 			protoSInt(1, uptime),
+			// Environment fields 2/3/5 from hongguoTV 0.16.33 medusaV5.
+			protoSInt(2, 247235599),
+			protoSInt(3, 247235596),
+			protoSInt(5, 7),
 			protoString(6, medusaV5EnvVersion),
 			protoSInt(7, env.PID),
 			protoString(8, env.Channel),
 			protoBytes(12, medusaV5DeviceBlock(deviceID, env, int64(ts)*1000+int64(rnd.Message%1000))),
-			protoEmpty(13),
+			// Environment field 13: {request ts, -2, 200} (subfields 1, 2, 4).
+			protoBytes(13, concat(protoSInt(1, int64(ts)), protoSInt(2, -2), protoSInt(4, 200))),
 			protoString(14, version),
 			protoSInt(15, env.PPID),
 			protoSInt(18, int64(ts)+env.Clock18),
@@ -195,7 +233,14 @@ func medusaV5Device(deviceID string, env MedusaEnv) []byte {
 	return out
 }
 
+// medusaV5DeviceJSON is message field 24 in the device layout, the fixed
+// blob hongguoTV 0.16.33 medusaV5 sends.
+const medusaV5DeviceJSON = `{"cmr":16777216,"cmr2":16777216,"un_h":11,"vpn":0,"kd":0,"dyn":"","do":1,"tk":true}`
+
 func medusaV5JSON(env MedusaEnv) string {
+	if env.Device != nil {
+		return medusaV5DeviceJSON
+	}
 	return fmt.Sprintf(`{"cmr":16777216,"cmr2":16777216,"un_h":%d,"vpn":0,"sts":%d,"kd":0,"fkd":%d,"pd":%d,"lp":%s,"fl":%s,"dyn":"","do":0,"tk":true}`,
 		env.UnH, env.Sts, env.Fkd, env.Pd, strconv.Quote(env.Lp), strconv.Quote(env.Fl))
 }

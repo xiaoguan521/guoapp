@@ -75,3 +75,28 @@ func TestF13V5RejectsUnsupportedVariants(t *testing.T) {
 		}
 	}
 }
+
+// The ticket search prefers variant 12 and only falls back to the first
+// variant 5 when no 12 shows up in the window.
+func TestSearchF13TicketPrefersTwelve(t *testing.T) {
+	at := func(variants ...uint32) func(int64) (uint32, bool) {
+		return func(offset int64) (uint32, bool) {
+			if offset < 0 || offset >= int64(len(variants)) {
+				return 0, false
+			}
+			return variants[offset], true
+		}
+	}
+	if off, ok := searchF13Ticket(4, at(5, 5, 12, 5)); !ok || off != 2 {
+		t.Fatalf("5,5,12,5 -> offset %d ok %v, want 2", off, ok)
+	}
+	if off, ok := searchF13Ticket(3, at(5, 0, 5)); !ok || off != 0 {
+		t.Fatalf("5,unsupported,5 -> offset %d ok %v, want 0", off, ok)
+	}
+	if off, ok := searchF13Ticket(2, at(12, 5)); !ok || off != 0 {
+		t.Fatalf("12,5 -> offset %d ok %v, want 0", off, ok)
+	}
+	if _, ok := searchF13Ticket(3, at(0, 1, 15)); ok {
+		t.Fatal("no supported variant reported ok")
+	}
+}

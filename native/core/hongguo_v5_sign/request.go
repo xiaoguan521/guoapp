@@ -41,22 +41,34 @@ func signRequest(path string, pairs [][2]string, nowMillis int64, deviceID, vers
 	var khronos uint32
 	var medusaIn medusaV5Input
 	// x-medusa field 13 has 16 variants picked by a hash of the request; this
-	// package implements some of them, so step _rticket by a millisecond
-	// until the request picks one. A request finds one within a few tries.
-	for offset := uint64(0); offset < 256; offset++ {
-		ticket = base + offset
-		khronos = uint32(ticket / 1000)
+	// package implements two of them (5 and 12), so step _rticket by a
+	// millisecond until the request picks one. Variant 12 is preferred
+	// (hongguoTV 0.16.33 only ever emits 12); variant 5 is the fallback.
+	// A request finds one within a few tries.
+	variantAt := func(offset int64) (uint32, bool) {
+		t := base + uint64(offset)
+		k := uint32(t / 1000)
 		withTicket := append([][2]string{}, pairs...)
 		withTicket = append(withTicket,
-			[2]string{"ts", strconv.FormatUint(uint64(khronos), 10)},
-			[2]string{"_rticket", strconv.FormatUint(ticket, 10)},
+			[2]string{"ts", strconv.FormatUint(uint64(k), 10)},
+			[2]string{"_rticket", strconv.FormatUint(t, 10)},
 		)
-		query = encodeQuery(withTicket)
-		var ok bool
-		if medusaIn, ok = newMedusaV5Input(query, body, khronos); ok {
-			break
-		}
+		_, variant, ok := newMedusaV5Input(encodeQuery(withTicket), body, k)
+		return variant, ok
 	}
+	offset, found := searchF13Ticket(256, variantAt)
+	if !found {
+		offset = 255
+	}
+	ticket = base + uint64(offset)
+	khronos = uint32(ticket / 1000)
+	withTicket := append([][2]string{}, pairs...)
+	withTicket = append(withTicket,
+		[2]string{"ts", strconv.FormatUint(uint64(khronos), 10)},
+		[2]string{"_rticket", strconv.FormatUint(ticket, 10)},
+	)
+	query = encodeQuery(withTicket)
+	medusaIn, _, _ = newMedusaV5Input(query, body, khronos)
 	if ent.NowSecs == 0 {
 		ent.NowSecs = int64(khronos)
 	}
