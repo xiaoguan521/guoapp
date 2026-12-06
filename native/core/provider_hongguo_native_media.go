@@ -16,6 +16,15 @@ func (downloader *Downloader) resolveHongguoAppMedia(ctx context.Context, videoI
 	if !hongguoNumericID.MatchString(videoID) {
 		return providerMedia{}, errors.New("红果视频 ID 无效")
 	}
+	media, v5Err := downloader.resolveHongguoV5Media(ctx, videoID)
+	if v5Err == nil {
+		downloader.recordDiagnostic(diagnosticEvent{Event: "hongguo.playback.v5_resolved", Level: "info", Source: sourceHongguo, RequestedQuality: media.Quality})
+		return media, nil
+	}
+	if err := ctx.Err(); err != nil {
+		return providerMedia{}, err
+	}
+	downloader.recordDiagnostic(diagnosticEvent{Event: "hongguo.playback.v5_failed", Level: "warning", Source: sourceHongguo, Message: publicError(v5Err).Error()})
 	media, signedErr := downloader.resolveHongguoRegisteredMedia(ctx, videoID)
 	if signedErr == nil {
 		downloader.recordDiagnostic(diagnosticEvent{Event: "hongguo.playback.registered_resolved", Level: "info", Source: sourceHongguo, RequestedQuality: media.Quality})
@@ -31,7 +40,7 @@ func (downloader *Downloader) resolveHongguoAppMedia(ctx context.Context, videoI
 	if legacyErr == nil {
 		return media, nil
 	}
-	return providerMedia{}, fmt.Errorf("匿名设备取流：%v；兼容取流：%w", publicError(signedErr), legacyErr)
+	return providerMedia{}, fmt.Errorf("V5 单集取流：%v；匿名设备取流：%v；兼容取流：%w", publicError(v5Err), publicError(signedErr), legacyErr)
 }
 
 func (downloader *Downloader) resolveHongguoLegacyAppMedia(ctx context.Context, videoID string) (providerMedia, error) {
