@@ -54,7 +54,7 @@ func TestAssembleMedusaV5MatchesSDK(t *testing.T) {
 		}
 		env.Status = medusaEmulatorStatus // the vectors come from the emulator
 		query := rawURL[strings.IndexByte(rawURL, '?')+1:]
-		in, ok := newMedusaV5Input(query, body, uint32(ts))
+		in, _, ok := newMedusaV5Input(query, body, uint32(ts))
 		if !ok {
 			t.Fatalf("vector %d selects an unsupported field-13 variant", n)
 		}
@@ -75,7 +75,7 @@ func TestDefaultMedusaEnvReportsDeviceStatus(t *testing.T) {
 	if got := DefaultMedusaEnv(0).Status; got != medusaDeviceStatus || got == medusaEmulatorStatus {
 		t.Fatalf("status = %d, want %d", got, medusaDeviceStatus)
 	}
-	in, _ := newMedusaV5Input("device_id=1234567890123456", nil, 1763460000) // the digest variant does not matter here
+	in, _, _ := newMedusaV5Input("device_id=1234567890123456", nil, 1763460000) // the digest variant does not matter here
 	device := medusaV5Message(in, "1234567890123456", DefaultMedusaEnv(0), MedusaRandom{})
 	emulator := DefaultMedusaEnv(0)
 	emulator.Status = medusaEmulatorStatus
