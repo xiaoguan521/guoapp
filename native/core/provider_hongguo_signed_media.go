@@ -58,7 +58,7 @@ func hongguoSignedMediaQuery(deviceID, installID string, timestamp, ticket int64
 func (downloader *Downloader) requestHongguoAppMedia(ctx context.Context, videoID string, identity hongguoPlaybackIdentity, signed bool) (providerMedia, error) {
 	body, err := json.Marshal(map[string]any{
 		"biz_param": map[string]any{
-			"detail_page_version": 0, "device_level": 3, "disable_digg_stat": false,
+			"detail_page_version": 0, "device_level": 1, "disable_digg_stat": false,
 			"need_all_video_definition": true, "need_mp4_align": false,
 			"use_os_player": false, "use_server_dns": false, "video_platform": 1024,
 		},
@@ -126,7 +126,9 @@ func (downloader *Downloader) requestHongguoAppMedia(ctx context.Context, videoI
 		return providerMedia{}, err
 	}
 	if len(hongguoFallbackRows(model["video_list"])) > 0 {
-		return hongguoInlineMedia(model, agent)
+		if media, err := hongguoInlineMedia(model, agent); err == nil {
+			return media, nil
+		}
 	}
 	fallback, err := hongguoFallbackAPI(model)
 	if err != nil {
