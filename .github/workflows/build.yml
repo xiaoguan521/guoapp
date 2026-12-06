@@ -34,6 +34,9 @@ jobs:
         run: |
           go vet ./core/hongguo_v5_sign/
           go test ./core/hongguo_v5_sign/
+      - name: Test the v5 media request shape
+        working-directory: native
+        run: go test ./core/ -run 'TestHongguoV5Media' -count=1
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.47.4'
