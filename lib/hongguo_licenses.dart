@@ -29,6 +29,11 @@ itself adapted from charlie901208/HGTV feat/phone-login (GPL-3.0-only).
 Local registration changes: Go crypto/gzip, shared in-memory identity,
 cancellation and bounded transport; no retained tokens or cookies.
 
+V5 playback ladder (single-episode POST, video_tab fallback, route
+rotation and codec_type negotiation) adapted from N3urda/hongguoTV
+d38668ef872e7ee7208c15da4ecb6787353ea0aa (0.16.33), MobilePlayback.kt,
+PlaybackRoutes.kt and PlayRetryPlan.kt, rewritten in Go (GPL-3.0-only).
+
 Local changes: request preparation, F13 rolling state, identity generation,
 bounded transport, source fallback, media variants and diagnostics.
 

@@ -178,6 +178,7 @@ Android 清单移除读写共享存储、所有文件访问和媒体库读取权
 
 - [zhoufuweigg/guoapp PR #14](https://github.com/zhoufuweigg/guoapp/pull/14)，Go 签名移植参考固定到 [limbia/guoapp `96d3a6407ade99be5b8fd2ce18206c66bda2d69a`](https://github.com/limbia/guoapp/tree/96d3a6407ade99be5b8fd2ce18206c66bda2d69a)。本项目另行适配请求签名时机、ID 生成、取消与超时、地址限制、媒体变体及诊断。
 - [jackotom/hongguo-drama 的 app-source.js](https://github.com/jackotom/hongguo-drama/blob/74a8c7523790df69fbde721ea4dc8194b6412475/src/native/app-source.js)，固定提交 `74a8c7523790df69fbde721ea4dc8194b6412475`，按 GPL-3.0-only 发布。原来源声明：Signing and Spade algorithms adapted from woshishiq1/drpys commit `22261adfa31435e3b3ef5a730b8a2a75bcaf1715`, `spider/js/红果果[短].js`, via N3urda/hongguoTV `eea73e6a45569a2cbbb9440f7cd5290c459b0b70`。
+- [N3urda/hongguoTV `d38668e`](https://github.com/N3urda/hongguoTV/tree/d38668ef872e7ee7208c15da4ecb6787353ea0aa)（0.16.33），按 GPL-3.0-only 发布：v5 单集取流（74732 profile、video_tab 兜底）、三域名路由轮换与健康度、fallback_api 的 codec_type 协商均移植自该项目 `MobilePlayback.kt`、`PlaybackRoutes.kt`、`PlayRetryPlan.kt`，改写为 Go；其签名常量与阶段 1 的 openhongguo 移植互相印证。来源和修改说明已纳入“关于 → 开源许可”。
 - 六签名模块保留 GPL-3.0-only 标识，相关移植逻辑沿用该许可；完整许可文本随源码及两种 Android 构建配置打包，位于 `native/licenses/hongguo-GPL-3.0.txt`，应用内可从“关于 → 开源许可”查看。分发时保留来源、修改说明、许可文本及对应源码。
 
 ### 红果预加载历史（0.2.155 / 0.2.156）
