@@ -272,7 +272,32 @@ func nativeDecodeCover(data []byte) []byte {
 	if nativeIsCoverImage(plain) {
 		return plain
 	}
+	if image, ok := nativeDecodeSingleByteXORCover(data); ok {
+		return image
+	}
 	return data
+}
+
+func nativeDecodeSingleByteXORCover(data []byte) ([]byte, bool) {
+	if len(data) <= 16 {
+		return nil, false
+	}
+	key := data[0]
+	payload := data[1:]
+	var header [256]byte
+	probeLen := min(len(header), len(payload))
+	for index := 0; index < probeLen; index++ {
+		header[index] = payload[index] ^ key
+	}
+	if !nativeIsCoverImage(header[:probeLen]) {
+		return nil, false
+	}
+	plain := make([]byte, len(payload))
+	copy(plain, header[:probeLen])
+	for index := probeLen; index < len(payload); index++ {
+		plain[index] = payload[index] ^ key
+	}
+	return plain, true
 }
 
 func nativeIsCoverImage(data []byte) bool {
