@@ -95,7 +95,7 @@ func hongguoVideoModel(entry map[string]any) (map[string]any, error) {
 func (downloader *Downloader) resolveHongguoPreloadMedia(ctx context.Context, videoID string, previous error) (providerMedia, error) {
 	payload := map[string]any{
 		"biz_param": map[string]any{
-			"detail_page_version": 0, "device_level": 3, "disable_digg_stat": false,
+			"detail_page_version": 0, "device_level": 1, "disable_digg_stat": false,
 			"need_all_video_definition": true, "need_mp4_align": false,
 			"use_os_player": false, "use_server_dns": false, "video_platform": 1024,
 		},
@@ -115,7 +115,9 @@ func (downloader *Downloader) resolveHongguoPreloadMedia(ctx context.Context, vi
 		return providerMedia{}, err
 	}
 	if len(hongguoFallbackRows(model["video_list"])) > 0 {
-		return selectHongguoAppMedia(model)
+		if media, err := selectHongguoAppMedia(model); err == nil {
+			return media, nil
+		}
 	}
 	if fallback, fallbackErr := hongguoFallbackAPI(model); fallbackErr == nil {
 		data, err := downloader.fetchHongguoFallbackVideoData(ctx, fallback)
