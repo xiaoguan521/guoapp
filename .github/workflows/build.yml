@@ -144,6 +144,7 @@ jobs:
         run: echo "C:\msys64\mingw64\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - run: python scripts/build_windows.py ${{ matrix.arguments }}
       - name: Publish Windows packages to GitHub Release
+        if: github.event_name != 'pull_request'
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -187,6 +188,7 @@ jobs:
           cache: true
       - run: python3 scripts/build_ios.py ${{ matrix.arguments }}
       - name: Publish iOS app to GitHub Release
+        if: github.event_name != 'pull_request'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
