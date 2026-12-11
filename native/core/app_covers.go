@@ -25,6 +25,8 @@ const nativeCoverCacheBytes = 256 << 20
 const nativeCoverCacheEntries = 2000
 const nativeCoverTTL = 30 * 24 * time.Hour
 
+var coverAESECBBlock, _ = aes.NewCipher([]byte("525202f9149e061d"))
+
 type nativeCoverEntry struct {
 	size      int64
 	updatedAt time.Time
@@ -264,6 +266,9 @@ func nativeDecodeCover(data []byte) []byte {
 			}
 		}
 	}
+	if image, ok := nativeDecodeAESECBCover(data); ok {
+		return image
+	}
 	plain := append([]byte(nil), data...)
 	key := []byte("2019ysapp7527")
 	for index := 0; index < min(100, len(plain)); index++ {
@@ -296,6 +301,29 @@ func nativeDecodeSingleByteXORCover(data []byte) ([]byte, bool) {
 	copy(plain, header[:probeLen])
 	for index := probeLen; index < len(payload); index++ {
 		plain[index] = payload[index] ^ key
+	}
+	return plain, true
+}
+
+func nativeDecodeAESECBCover(data []byte) ([]byte, bool) {
+	if coverAESECBBlock == nil || len(data) == 0 || len(data)%aes.BlockSize != 0 {
+		return nil, false
+	}
+	var probeBuf [256]byte
+	probeLen := min(len(probeBuf), len(data))
+	for offset := 0; offset < probeLen; offset += aes.BlockSize {
+		coverAESECBBlock.Decrypt(probeBuf[offset:offset+aes.BlockSize], data[offset:offset+aes.BlockSize])
+	}
+	if !nativeIsCoverImage(probeBuf[:probeLen]) {
+		return nil, false
+	}
+	if len(data) == probeLen {
+		return append([]byte(nil), probeBuf[:probeLen]...), true
+	}
+	plain := make([]byte, len(data))
+	copy(plain[:probeLen], probeBuf[:probeLen])
+	for offset := probeLen; offset < len(data); offset += aes.BlockSize {
+		coverAESECBBlock.Decrypt(plain[offset:offset+aes.BlockSize], data[offset:offset+aes.BlockSize])
 	}
 	return plain, true
 }
