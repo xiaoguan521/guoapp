@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // 移植自 N3urda/hongguoTV d38668e (0.16.33) MobilePlayback 单集取流与 video_tab 兜底。
+// bytevc2-only 无兼容档位时继续轮换下一条线路，适配自 hongguoTV 1727044b (0.16.36)。
 package core
 
 import (
@@ -136,6 +137,9 @@ func hongguoV5VideoTabWorthTrying(err error) bool {
 	if errors.Is(err, errHongguoPlaybackEmpty) {
 		return true
 	}
+	if errors.Is(err, errHongguoNoCompatibleMedia) {
+		return true
+	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return true
 	}
@@ -176,17 +180,30 @@ func hongguoV5VideoTabModel(result map[string]any, videoID string) (map[string]a
 }
 
 func (downloader *Downloader) hongguoV5MediaFromModel(ctx context.Context, model map[string]any) (providerMedia, error) {
+	var directErr error
 	if len(hongguoFallbackRows(model["video_list"])) > 0 {
-		if media, err := selectHongguoAppMedia(model); err == nil {
+		media, err := selectHongguoAppMedia(model)
+		if err == nil {
 			return media, nil
 		}
+		directErr = err
 	}
 	if fallback, fallbackErr := hongguoFallbackAPI(model); fallbackErr == nil {
 		data, err := downloader.fetchHongguoFallbackVideoData(ctx, fallback)
 		if err != nil {
+			if errors.Is(directErr, errHongguoNoCompatibleMedia) {
+				return providerMedia{}, directErr
+			}
 			return providerMedia{}, err
 		}
-		return hongguoMediaFromFallbackData(model, data)
+		media, err := hongguoMediaFromFallbackData(model, data)
+		if err != nil && errors.Is(directErr, errHongguoNoCompatibleMedia) && !errors.Is(err, errHongguoNoCompatibleMedia) {
+			return providerMedia{}, directErr
+		}
+		return media, err
+	}
+	if directErr != nil {
+		return providerMedia{}, directErr
 	}
 	return selectHongguoAppMedia(model)
 }

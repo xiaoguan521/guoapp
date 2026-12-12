@@ -176,7 +176,7 @@ func hongguoMediaFromFallbackData(model, videoData map[string]any) (providerMedi
 	}
 	rows := hongguoFallbackRows(videoData["video_list"])
 	if len(rows) == 0 {
-		return providerMedia{}, errors.New("红果备用播放接口无可播档位")
+		return providerMedia{}, fmt.Errorf("%w（备用接口无可播档位）", errHongguoNoCompatibleMedia)
 	}
 	duration, _ := strconv.ParseFloat(firstNonEmpty(mapString(videoData, "video_duration", "duration"), mapString(model, "video_duration", "duration")), 64)
 	type candidate struct {
@@ -243,7 +243,7 @@ func hongguoMediaFromFallbackData(model, videoData map[string]any) (providerMedi
 		if keyErr != nil {
 			return providerMedia{}, fmt.Errorf("红果 App 媒体密钥不可用: %w", keyErr)
 		}
-		return providerMedia{}, errors.New("红果 App 未返回地址有效的 H.264 / HEVC 片源")
+		return providerMedia{}, fmt.Errorf("%w（备用接口无地址有效的 H.264 / HEVC 片源）", errHongguoNoCompatibleMedia)
 	}
 	sort.SliceStable(candidates, func(i, j int) bool {
 		if candidates[i].codecRank != candidates[j].codecRank {
