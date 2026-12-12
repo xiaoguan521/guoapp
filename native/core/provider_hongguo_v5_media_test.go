@@ -248,6 +248,7 @@ func TestHongguoV5MediaVideoTabTrigger(t *testing.T) {
 		want bool
 	}{
 		{"empty", errHongguoPlaybackEmpty, true},
+		{"no-compatible", errHongguoNoCompatibleMedia, true},
 		{"deadline", &url.Error{Op: "Get", URL: "https://example.invalid/", Err: context.DeadlineExceeded}, true},
 		{"timeout", hongguoV5TestTimeoutError{}, true},
 		{"other", errors.New("boom"), false},
@@ -258,6 +259,25 @@ func TestHongguoV5MediaVideoTabTrigger(t *testing.T) {
 		if got := hongguoV5VideoTabWorthTrying(tc.err); got != tc.want {
 			t.Fatalf("%s: worthTrying = %v, want %v", tc.name, got, tc.want)
 		}
+	}
+}
+
+func TestHongguoV5Bytevc2OnlyModelIsNoCompatibleMedia(t *testing.T) {
+	model := map[string]any{
+		"video_duration": "60",
+		"video_list": []any{
+			map[string]any{
+				"main_url":   "https://media.example.test/bytevc2.mp4",
+				"video_meta": map[string]any{"codec_type": "bytevc2", "definition": "2160p"},
+			},
+		},
+	}
+	if _, err := selectHongguoAppMedia(model); !errors.Is(err, errHongguoNoCompatibleMedia) {
+		t.Fatalf("bytevc2-only model err = %v, want errHongguoNoCompatibleMedia", err)
+	}
+	downloader := &Downloader{}
+	if _, err := downloader.hongguoV5MediaFromModel(context.Background(), model); !hongguoV5VideoTabWorthTrying(err) {
+		t.Fatalf("bytevc2-only model without fallback_api must keep route rotation, err = %v", err)
 	}
 }
 
