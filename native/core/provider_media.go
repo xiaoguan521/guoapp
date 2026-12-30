@@ -73,7 +73,9 @@ func providerSourceForURL(raw string) string {
 		return sourceHuangju
 	case yeguoHostMatches(host):
 		return sourceYeguo
-	case host == "dsd.com.se" || host == "www.dsd.com.se":
+	case host == "dsd.com.se" || host == "www.dsd.com.se" ||
+		host == "dsd901.lol" || host == "www.dsd901.lol" ||
+		host == "dsd901.com" || host == "www.dsd901.com":
 		return sourceDSD
 	default:
 		return duanjuSourceForHost(host)

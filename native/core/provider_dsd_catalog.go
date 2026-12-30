@@ -19,6 +19,51 @@ const (
 	dsdUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
 
+// Backup entrances from ericto888/guoapp-mod-dsd-custom. Unverified as
+// the same site, so they are only tried after the primary fails and
+// the working entrance is remembered for the session.
+var dsdBackupSites = []string{"https://www.dsd901.lol", "https://www.dsd901.com"}
+
+func (d *Downloader) dsdSiteCandidates() []string {
+	var sites []string
+	seen := map[string]bool{}
+	add := func(site string) {
+		site = strings.TrimRight(strings.TrimSpace(site), "/")
+		if site != "" && !seen[site] {
+			seen[site] = true
+			sites = append(sites, site)
+		}
+	}
+	d.providerMu.Lock()
+	add(d.providerHosts[sourceDSD])
+	d.providerMu.Unlock()
+	add(d.providerBaseURL(sourceDSD))
+	if d.cfg.DSDURL == "" {
+		for _, site := range dsdBackupSites {
+			add(site)
+		}
+	}
+	return sites
+}
+
+func (d *Downloader) fetchDSDDocument(ctx context.Context, pathFor func(site string) string) (*html.Node, string, string, error) {
+	var lastErr error
+	for _, site := range d.dsdSiteCandidates() {
+		document, address, err := d.fetchProviderPage(ctx, pathFor(site), site+"/", dsdUserAgent)
+		if err == nil {
+			d.providerMu.Lock()
+			d.providerHosts[sourceDSD] = site
+			d.providerMu.Unlock()
+			return document, address, site, nil
+		}
+		lastErr = err
+		if ctx.Err() != nil {
+			break
+		}
+	}
+	return nil, "", "", lastErr
+}
+
 var dsdBackgroundURL = regexp.MustCompile(`(?i)url\(\s*["']?([^"')]+)`)
 
 type dsdPageLimit struct {
@@ -95,8 +140,7 @@ func (d *Downloader) fetchDSDCategories(ctx context.Context, force bool) ([]nati
 		return categories, nil
 	}
 	state.mu.Unlock()
-	site := d.providerBaseURL(sourceDSD)
-	document, address, err := d.fetchProviderPage(ctx, site+"/", site+"/", dsdUserAgent)
+	document, address, _, err := d.fetchDSDDocument(ctx, func(site string) string { return site + "/" })
 	if err != nil {
 		return nil, err
 	}
@@ -244,12 +288,12 @@ func (d *Downloader) fetchDSDPage(ctx context.Context, page int, category native
 			return []Drama{}, false, nil
 		}
 	}
-	site := d.providerBaseURL(sourceDSD)
-	address := fmt.Sprintf("%s/index.php/vod/type/id/%s/page/%d.html", site, category.ID, page)
-	if query != "" {
-		address = site + "/index.php/vod/search.html?" + url.Values{"wd": {query}, "page": {strconv.Itoa(page)}}.Encode()
-	}
-	document, address, err := d.fetchProviderPage(ctx, address, site+"/", dsdUserAgent)
+	document, address, _, err := d.fetchDSDDocument(ctx, func(site string) string {
+		if query != "" {
+			return site + "/index.php/vod/search.html?" + url.Values{"wd": {query}, "page": {strconv.Itoa(page)}}.Encode()
+		}
+		return fmt.Sprintf("%s/index.php/vod/type/id/%s/page/%d.html", site, category.ID, page)
+	})
 	if err != nil {
 		return nil, false, err
 	}

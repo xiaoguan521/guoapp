@@ -167,8 +167,9 @@ func (d *Downloader) fetchDSDDetail(ctx context.Context, sourceID string) (Drama
 	if !webProviderNumericID.MatchString(sourceID) {
 		return Drama{}, nil, errors.New("帝果视频 ID 无效")
 	}
-	site := d.providerBaseURL(sourceDSD)
-	document, address, err := d.fetchProviderPage(ctx, dsdEpisodePage(site, sourceID, 1, 1), site+"/", dsdUserAgent)
+	document, address, site, err := d.fetchDSDDocument(ctx, func(site string) string {
+		return dsdEpisodePage(site, sourceID, 1, 1)
+	})
 	if err != nil {
 		return Drama{}, nil, err
 	}
@@ -524,8 +525,9 @@ func (d *Downloader) resolveDSDMedia(ctx context.Context, task Task) (providerMe
 	if !lineValid || line < 1 || !episodeValid || episode < 1 {
 		return providerMedia{}, errors.New("帝果播放分集无效")
 	}
-	site := d.providerBaseURL(sourceDSD)
-	document, pageURL, err := d.fetchProviderPage(ctx, dsdEpisodePage(site, sourceID, line, episode), site+"/", dsdUserAgent)
+	document, pageURL, site, err := d.fetchDSDDocument(ctx, func(site string) string {
+		return dsdEpisodePage(site, sourceID, line, episode)
+	})
 	if err != nil {
 		return providerMedia{}, err
 	}

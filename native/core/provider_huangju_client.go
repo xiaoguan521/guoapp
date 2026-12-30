@@ -143,17 +143,19 @@ func (client *huangjuAPIClient) request(ctx context.Context, method, route strin
 	if err != nil || !isProviderHTTPMediaURL(client.base) || base.User != nil || base.RawQuery != "" || base.Fragment != "" {
 		return huangjuAPIResponse{}, errors.New("剧果接口地址无效")
 	}
-	timeout := 15 * time.Second
+	// The huangju API often needs well over ten seconds for a first
+	// connection and jitters between sub-second and timeout responses
+	// (kuoluoss/zhenguojian measurements, 2026-12-29).
+	timeout := 25 * time.Second
 	if background, _ := ctx.Value(backgroundCatalogKey{}).(bool); background {
-		timeout = 8 * time.Second
+		timeout = 15 * time.Second
 	}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
+	parent := ctx
 	address := client.base + route
 	if len(query) > 0 {
 		address += "?" + query.Encode()
 	}
-	request, err := http.NewRequestWithContext(ctx, method, address, bytes.NewReader(body))
+	request, err := http.NewRequestWithContext(parent, method, address, bytes.NewReader(body))
 	if err != nil {
 		return huangjuAPIResponse{}, errors.New("无法创建剧果请求")
 	}
@@ -170,12 +172,17 @@ func (client *huangjuAPIClient) request(ctx context.Context, method, route strin
 	}
 	d := client.downloader
 	if d.limiter != nil {
-		release, err := d.limiter.acquire(ctx, request)
+		release, err := d.limiter.acquire(parent, request)
 		if err != nil {
 			return huangjuAPIResponse{}, err
 		}
 		defer release()
 	}
+	// Start the timeout after the limiter grants a send slot; queueing
+	// time must not eat the request budget during bulk catalog fills.
+	ctx, cancel := context.WithTimeout(parent, timeout)
+	defer func() { cancel() }()
+	request = request.WithContext(ctx)
 	transport := *d.client
 	transport.Jar = nil
 	previousRedirect := transport.CheckRedirect
@@ -189,6 +196,30 @@ func (client *huangjuAPIClient) request(ctx context.Context, method, route strin
 		return nil
 	}
 	response, err := transport.Do(request)
+	if err != nil && parent.Err() == nil {
+		// Transient jitter: retry twice with backoff, each attempt on a
+		// fresh timeout window.
+		cancel()
+		for retry := 0; retry < 2 && err != nil; retry++ {
+			select {
+			case <-parent.Done():
+				return huangjuAPIResponse{}, parent.Err()
+			case <-time.After(time.Duration(retry+1) * time.Second):
+			}
+			attemptCtx, attemptCancel := context.WithTimeout(parent, timeout)
+			cancel = attemptCancel
+			retryRequest := request.Clone(attemptCtx)
+			if request.GetBody != nil {
+				if retryBody, bodyErr := request.GetBody(); bodyErr == nil {
+					retryRequest.Body = retryBody
+				}
+			}
+			response, err = transport.Do(retryRequest)
+			if err != nil {
+				attemptCancel()
+			}
+		}
+	}
 	if err != nil {
 		return huangjuAPIResponse{}, fmt.Errorf("剧果连接失败：%w", publicError(err))
 	}
