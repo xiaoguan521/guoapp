@@ -408,7 +408,26 @@ func (d *Downloader) fetchMaccmsCatalogPage(ctx context.Context, source string, 
 	default:
 		return nil, false, errors.New("该站源没有网页目录")
 	}
-	document, finalURL, err := d.fetchProviderPage(ctx, address, base+"/", duanjuUserAgent)
+	var document *html.Node
+	var finalURL string
+	var err error
+	for _, candidate := range d.duanjuBaseCandidates(source) {
+		attempt := address
+		if candidate != base {
+			attempt = candidate + strings.TrimPrefix(address, base)
+		}
+		document, finalURL, err = d.fetchProviderPage(ctx, attempt, candidate+"/", duanjuUserAgent)
+		if err == nil {
+			if candidate != base {
+				d.rememberDuanjuBase(source, candidate)
+				base = candidate
+			}
+			break
+		}
+		if ctx.Err() != nil {
+			break
+		}
+	}
 	if err != nil {
 		return nil, false, err
 	}
@@ -423,9 +442,15 @@ func (d *Downloader) fetchMaccmsCatalogPage(ctx context.Context, source string, 
 
 func (d *Downloader) fetchMaccmsDetail(ctx context.Context, source, sourceID string) (Drama, []Chapter, error) {
 	base := d.duanjuBaseURL(source)
-	candidates := maccmsDetailCandidates(source, base, sourceID)
+	var candidates []string
+	for _, candidateBase := range d.duanjuBaseCandidates(source) {
+		candidates = append(candidates, maccmsDetailCandidates(source, candidateBase, sourceID)...)
+	}
 	var lastErr error
 	for _, address := range candidates {
+		if parsed, parseErr := url.Parse(address); parseErr == nil && parsed.Host != "" {
+			base = parsed.Scheme + "://" + parsed.Host
+		}
 		document, finalURL, err := d.fetchProviderPage(ctx, address, base+"/", duanjuUserAgent)
 		if err != nil {
 			lastErr = err
