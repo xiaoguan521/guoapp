@@ -25,6 +25,7 @@ type Config struct {
 	HuangguoAIURL    string
 	HuangguoVideoURL string
 	HuangdouURL      string
+	HuangdouDeviceID string
 	HongguoURL       string
 	HuangjuURL       string
 	HuangjuAPIURL    string
