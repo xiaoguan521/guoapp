@@ -29,9 +29,54 @@ import (
 )
 
 const (
-	yeguoBaseURL    = "https://analyze.buxefaex.cc"
-	yeguoTransitURL = "https://ygdj7.com"
+	yeguoBaseURL    = "https://attract.zqpjyyqv.cc"
+	yeguoTransitURL = "https://ygdj39.com"
 )
+
+// Yeguo rotates entrance domains every few days. Synced from
+// zhao-zg/guoapp-modules yeguo v1.8.8 (2026-12-22): current backup
+// lines, transit pages that publish fresh lines, and known suffixes.
+// Discovery trusts transit-published hosts and proves a line by
+// successfully reading its public configuration, instead of filtering
+// against a hardcoded suffix whitelist that goes stale each rotation.
+var yeguoBackupSites = []string{
+	"https://779aa4.hiulzpzk.cc", "https://65aa50.hiulzpzk.cc", "https://15d782.hiulzpzk.cc",
+	"https://71f7e2.hiulzpzk.cc", "https://7a7de9.hiulzpzk.cc", "https://654c68.hiulzpzk.cc",
+	"https://123.gtlazhgs.cc", "https://6917.gtlazhgs.cc",
+	"https://3bcf30.jledfrav.cc", "https://7c8e72.jledfrav.cc", "https://752d9a.jledfrav.cc",
+	"https://c0c6b0.sazilvyz.cc", "https://51aaac.sazilvyz.cc", "https://11719f.sazilvyz.cc",
+	"https://analyze.buxefaex.cc",
+}
+
+var yeguoTransitSeeds = []string{
+	"https://ygdj39.com", "https://ygdj38.com", "https://ygdj37.com", "https://ygdj36.com",
+	"https://ygdj35.com", "https://ygdj34.com", "https://ygdj33.com", "https://ygdj15.com",
+	"https://ygdj32.com", "https://ygdj7.com",
+}
+
+var yeguoActiveSuffixes = []string{
+	".hiulzpzk.cc", ".fdeizvfw.cc", ".cghhqca.cc", ".qzbidsdw.cc", ".gtlazhgs.cc",
+	".jihhwozu.cc", ".qhemhxzm.cc", ".jledfrav.cc", ".sazilvyz.cc", ".zdqswtdh.cc",
+	".gfuheazt.cc", ".tgmzhrezy.cc", ".zqpjyyqv.cc", ".gfbyhxcr.cc", ".rqhfyrhu.cc",
+	".wgrzieey.cc", ".qktdibqh.cc", ".jsohgido.cc", ".ukbitjmg.cc", ".wgssxzmb.cc",
+	".buxefaex.cc", ".fzchosdi.cc", ".lwblvxvy.cc", ".vgbyziuz.cc", ".ucqmdens.cc",
+	".inwjhpwd.cc", ".ocdjlxow.cc", ".shuifeng.cc", ".ovnsxqqi.cc", ".qpvqrlnn.cc",
+}
+
+var yeguoTransitHost = regexp.MustCompile(`^(www\.)?ygdj[0-9]*\.com$`)
+
+func yeguoHostMatches(host string) bool {
+	host = strings.ToLower(host)
+	if host == "yeguodj.com" || host == "www.yeguodj.com" || host == "delta.ygrwdsgt.cc" || yeguoTransitHost.MatchString(host) {
+		return true
+	}
+	for _, suffix := range yeguoActiveSuffixes {
+		if strings.HasSuffix(host, suffix) {
+			return true
+		}
+	}
+	return false
+}
 
 var (
 	errYeguoDecode        = errors.New("野果接口响应校验或解码失败")
@@ -91,18 +136,36 @@ func (client *yeguoAPIClient) siteURL() string {
 
 func validYeguoSite(raw string) string {
 	address, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || !isProviderHTTPMediaURL(raw) || address.User != nil || address.RawQuery != "" || address.Fragment != "" || address.Host == "" {
+	if err != nil || address.Scheme != "https" || address.User != nil || address.RawQuery != "" || address.Fragment != "" {
 		return ""
 	}
-	source := providerSourceForURL(address.String())
-	if source != sourceYeguo {
+	host := strings.ToLower(address.Hostname())
+	if host == "" || address.Port() != "" || !strings.Contains(host, ".") ||
+		strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".internal") ||
+		strings.HasSuffix(host, ".lan") || host == "localhost" {
+		return ""
+	}
+	for _, label := range strings.Split(host, ".") {
+		if !yeguoTransitHostLabel.MatchString(label) {
+			return ""
+		}
+	}
+	// Reject bare IP addresses; entrance lines are always named hosts.
+	numeric := true
+	for _, label := range strings.Split(host, ".") {
+		if _, err := strconv.Atoi(label); err != nil {
+			numeric = false
+			break
+		}
+	}
+	if numeric {
 		return ""
 	}
 	address.Path = strings.TrimRight(address.EscapedPath(), "/")
 	if address.Path != "" {
 		return ""
 	}
-	return strings.TrimRight(address.String(), "/")
+	return "https://" + host
 }
 
 func isYeguoActiveSite(raw string) bool {
@@ -110,10 +173,7 @@ func isYeguoActiveSite(raw string) bool {
 	if err != nil {
 		return false
 	}
-	host := strings.ToLower(address.Hostname())
-	return host == "analyze.buxefaex.cc" ||
-		strings.HasSuffix(host, ".buxefaex.cc") ||
-		strings.HasSuffix(host, ".fzchosdi.cc")
+	return yeguoHostMatches(address.Hostname())
 }
 
 func yeguoTransitDecodedText(body string) string {
@@ -173,18 +233,17 @@ func yeguoTransitSites(body string) []string {
 	var sites []string
 	seen := map[string]bool{}
 	add := func(site string) {
-		if site = validYeguoSite(site); site != "" && site != yeguoTransitURL && !seen[site] {
-			seen[site] = true
-			sites = append(sites, site)
-		}
-	}
-	for _, match := range yeguoTransitLiteral.FindAllString(text, 32) {
-		if parsed, err := url.Parse(match); err == nil {
-			host := strings.ToLower(parsed.Hostname())
-			if strings.HasSuffix(host, ".buxefaex.cc") || strings.HasSuffix(host, ".fzchosdi.cc") {
-				add(match)
+		if site = validYeguoSite(site); site != "" && !seen[site] {
+			if parsed, err := url.Parse(site); err == nil &&
+				!yeguoTransitHost.MatchString(strings.ToLower(parsed.Hostname())) &&
+				!strings.HasSuffix(strings.ToLower(parsed.Hostname()), "yeguodj.com") {
+				seen[site] = true
+				sites = append(sites, site)
 			}
 		}
+	}
+	for _, match := range yeguoTransitLiteral.FindAllString(text, 64) {
+		add(match)
 	}
 	words := yeguoTransitSeedWords(text)
 	for _, match := range yeguoTransitSuffix.FindAllStringSubmatch(text, 8) {
@@ -200,11 +259,19 @@ func yeguoTransitSites(body string) []string {
 }
 
 func (client *yeguoAPIClient) discoverTransitSites(ctx context.Context) []string {
-	body, err := client.downloader.fetchProviderText(context.WithValue(ctx, providerTextNoCacheKey{}, true), yeguoTransitURL+"/", yeguoTransitURL+"/")
-	if err != nil {
-		return nil
+	for _, seed := range yeguoTransitSeeds {
+		if ctx.Err() != nil {
+			return nil
+		}
+		body, err := client.downloader.fetchProviderText(context.WithValue(ctx, providerTextNoCacheKey{}, true), seed+"/", seed+"/")
+		if err != nil {
+			continue
+		}
+		if sites := yeguoTransitSites(body); len(sites) > 0 {
+			return sites
+		}
 	}
-	return yeguoTransitSites(body)
+	return nil
 }
 
 func (client *yeguoAPIClient) configuration(ctx context.Context) (*yeguoAccess, error) {
@@ -212,7 +279,10 @@ func (client *yeguoAPIClient) configuration(ctx context.Context) (*yeguoAccess, 
 		return nil, err
 	}
 	client.mu.Lock()
-	if access := client.access; access != nil && time.Since(access.loadedAt) >= 0 && time.Since(access.loadedAt) < time.Hour {
+	if client.access == nil {
+		client.access = client.downloader.loadYeguoAccess()
+	}
+	if access := client.access; access != nil && time.Since(access.loadedAt) >= 0 && time.Since(access.loadedAt) < 6*time.Hour {
 		client.mu.Unlock()
 		return access, nil
 	}
@@ -233,6 +303,9 @@ func (client *yeguoAPIClient) configuration(ctx context.Context) (*yeguoAccess, 
 	client.mu.Unlock()
 
 	access, err := client.discoverConfiguration(ctx)
+	if err == nil {
+		client.downloader.saveYeguoAccess(access)
+	}
 	client.mu.Lock()
 	if err == nil {
 		client.access = access
@@ -393,14 +466,18 @@ func (client *yeguoAPIClient) discoverConfiguration(ctx context.Context) (*yeguo
 	seen := map[string]bool{}
 	var sites []string
 	add := func(site string) {
-		if site = validYeguoSite(site); site != "" && isYeguoActiveSite(site) && !seen[site] {
+		if site = validYeguoSite(site); site != "" && !seen[site] && len(sites) < 16 {
 			seen[site] = true
 			sites = append(sites, site)
 		}
 	}
 	add(client.site)
 	add(yeguoBaseURL)
+	for _, site := range yeguoBackupSites {
+		add(site)
+	}
 	var lastErr error
+	transitChecked := false
 	for index := 0; index < len(sites); index++ {
 		site := sites[index]
 		access, err := client.discoverConfigurationAt(ctx, site)
@@ -408,9 +485,23 @@ func (client *yeguoAPIClient) discoverConfiguration(ctx context.Context) (*yeguo
 			return access, nil
 		}
 		lastErr = err
-		if index == 0 {
-			for _, site := range client.discoverTransitSites(ctx) {
-				add(site)
+		if ctx.Err() != nil {
+			break
+		}
+		if !transitChecked && index >= 2 {
+			transitChecked = true
+			// Built-in lines may all be stale after a rotation; ask the
+			// transit pages for fresh ones and try those next.
+			fresh := client.discoverTransitSites(ctx)
+			if len(fresh) > 0 {
+				rest := append([]string(nil), sites[index+1:]...)
+				sites = sites[:index+1]
+				for _, site := range fresh {
+					add(site)
+				}
+				for _, site := range rest {
+					add(site)
+				}
 			}
 		}
 	}
