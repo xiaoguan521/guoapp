@@ -25,6 +25,7 @@ type Config struct {
 	HuangguoAIURL    string
 	HuangguoVideoURL string
 	HuangdouURL      string
+	HuangdouDeviceID string
 	HongguoURL       string
 	HuangjuURL       string
 	HuangjuAPIURL    string
@@ -50,6 +51,8 @@ type Downloader struct {
 	providerHosts          map[string]string
 	huangguoAIRoutes       []string
 	huangguoAIRouteChecked bool
+	discoveredProviderHosts map[string][]string
+	huangguoAIDiscoveredAt  time.Time
 	limiter                *requestLimiter
 	proxyRouter            *proxyRouter
 	hongguoOnce            sync.Once

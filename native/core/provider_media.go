@@ -59,22 +59,23 @@ func providerSourceForURL(raw string) string {
 	}
 	host := strings.ToLower(parsed.Hostname())
 	switch {
-	case host == "huangguoai.ai" || huangguoAIIsContentHost(host):
+	case host == "huangguoai.com" || host == "huangguoai.ai" || huangguoAIIsContentHost(host) || isHuangguoAIMirrorHost(host):
 		return sourceHuangguoAI
 	case host == "huangguo.video":
 		return sourceHuangguoVideo
-	case host == "tideember.cc" || host == "xqjurgek.top":
+	case host == "ferncider.cc" || host == "onyxripple.cc" || host == "reeflumen.cc" ||
+		host == "niniharbor.top" || host == "halomeadow.top" || host == "larksummit.icu" ||
+		host == "tideember.cc" || host == "xqjurgek.top":
 		return sourceHuangdou
 	case host == "hongguoduanju.com" || host == "www.hongguoduanju.com":
 		return sourceHongguo
 	case host == "huangju.net" || host == "www.huangju.net" || host == "api.huangju.net":
 		return sourceHuangju
-	case host == "ygdj7.com" || host == "www.ygdj7.com" ||
-		host == "analyze.buxefaex.cc" || strings.HasSuffix(host, ".buxefaex.cc") ||
-		strings.HasSuffix(host, ".fzchosdi.cc") ||
-		host == "delta.ygrwdsgt.cc" || host == "yeguodj.com" || host == "www.yeguodj.com":
+	case yeguoHostMatches(host):
 		return sourceYeguo
-	case host == "dsd.com.se" || host == "www.dsd.com.se":
+	case host == "dsd.com.se" || host == "www.dsd.com.se" ||
+		host == "dsd901.lol" || host == "www.dsd901.lol" ||
+		host == "dsd901.com" || host == "www.dsd901.com":
 		return sourceDSD
 	default:
 		return duanjuSourceForHost(host)
@@ -181,6 +182,14 @@ func (d *Downloader) resolveProviderMedia(ctx context.Context, task Task) (provi
 				return providerMedia{}, err
 			}
 			media.Referer = client.host + "/home"
+		}
+	}
+	if chapter.Source == sourceHuangguoAI {
+		if _, sourceID, valid := splitProviderDramaID(task.DramaID); valid {
+			if resolved, err := d.resolveHuangguoAIMedia(ctx, sourceID, chapter.EpisodeString(task.Index)); err == nil {
+				media = resolved
+				chapter.PageURL = ""
+			}
 		}
 	}
 	if chapter.PageURL != "" && (chapter.Source == sourceHuangguoAI || chapter.Source == sourceHuangguoVideo) {

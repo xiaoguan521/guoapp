@@ -3,13 +3,11 @@ package core
 import (
 	"context"
 	"errors"
-	"fmt"
 	"html"
 	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
-	"sync"
 )
 
 type nativeCategory struct {
@@ -47,11 +45,7 @@ func validNativeCategory(source, category string) bool {
 			}
 		}
 	case sourceHuangguoAI:
-		for _, entry := range nativeAICategories {
-			if category == entry.ID {
-				return true
-			}
-		}
+		return rankingSourceID.MatchString(category)
 	case sourceHuangguoVideo:
 		id, err := strconv.Atoi(category)
 		return err == nil && id > 0
@@ -80,6 +74,9 @@ func (engine *nativeEngine) nativeCategories(ctx context.Context, source string,
 		}
 		return all, nil
 	case sourceHuangguoAI:
+		if categories, err := newHuangguoAIClient(engine.downloader).fetchCategories(ctx); err == nil && len(categories) > 0 {
+			return append(all, categories...), nil
+		}
 		return append(all, nativeAICategories...), nil
 	case sourceHuangdou:
 		return all, nil
@@ -177,59 +174,5 @@ func parseHuangguoVideoCategories(body string) []nativeCategory {
 }
 
 func (d *Downloader) fetchHuangguoAICatalogPage(ctx context.Context, page int, category string) ([]Drama, bool, error) {
-	categories := nativeAICategories
-	if category != "" {
-		for _, entry := range categories {
-			if entry.ID == category {
-				categories = []nativeCategory{entry}
-				break
-			}
-		}
-	}
-	type categoryResult struct {
-		items []Drama
-		err   error
-	}
-	results := make([]categoryResult, len(categories))
-	slots := make(chan struct{}, 2)
-	var group sync.WaitGroup
-	for index, entry := range categories {
-		group.Add(1)
-		go func(index int, entry nativeCategory) {
-			defer group.Done()
-			defer func() {
-				if recover() != nil {
-					results[index].err = errors.New("黄果分类处理失败")
-				}
-			}()
-			select {
-			case slots <- struct{}{}:
-				defer func() { <-slots }()
-			case <-ctx.Done():
-				results[index].err = ctx.Err()
-				return
-			}
-			base := d.huangguoAIContentBaseURL(ctx)
-			address := fmt.Sprintf("%s/api/videos/category/%s?sort=hot&page=%d&size=24", base, url.PathEscape(entry.ID), page)
-			body, err := d.fetchProviderText(ctx, address, base+"/"+entry.ID+"/")
-			if err == nil {
-				results[index].items = parseHuangguoAIJSONCards([]byte(body), address, entry.Name)
-			}
-			if err != nil {
-				results[index].err = fmt.Errorf("%s: %w", entry.Name, err)
-			}
-		}(index, entry)
-	}
-	group.Wait()
-	var items []Drama
-	var failures []error
-	more := false
-	for _, result := range results {
-		items = append(items, result.items...)
-		more = more || len(result.items) >= 24 || result.err != nil
-		if result.err != nil {
-			failures = append(failures, result.err)
-		}
-	}
-	return items, more, errors.Join(failures...)
+	return newHuangguoAIClient(d).fetchList(ctx, page, strings.TrimSpace(category))
 }
