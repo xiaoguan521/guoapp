@@ -53,14 +53,14 @@ var (
 	niuguoParseURL2  = "http://101.42.92.211:5560"
 	wuguoBaseURL     = "https://www.duanju55.com"
 	chaoguoBaseURL   = "https://www.shanekids.com"
-	miguoBaseURL     = "https://dmxq40.com"
+	miguoBaseURL     = "https://dmxq51.com"
 	shuangguoBaseURL = "https://www.duanju2.com"
 	yanguoBaseURL    = "https://xqxq1.cc"
 	taoguoBaseURL    = "https://lujj31.buzz"
 	youguoBaseURL    = "https://youavhub.com"
 	liuguoBaseURL    = "https://www.llsp.me"
 	meiguoBaseURL    = "https://shiresm.lol"
-	chengguoBaseURL  = "https://a.qingyiduz.xyz"
+	chengguoBaseURL  = "http://a.qingyiduz.xyz"
 	xiaoguoBaseURL   = "https://yese.co"
 	yingguoBaseURL   = "https://missav02.xyz"
 	luguoBaseURL     = "https://luyitian.com"
@@ -230,6 +230,38 @@ func (d *Downloader) duanjuBaseURL(source string) string {
 	return base
 }
 
+// Backup entrances for sources whose domains rotate as a family.
+// Verified live 2026-12-30: dmxq40.com dead, dmxq51/dmxq22 same site.
+var duanjuBackupBases = map[string][]string{
+	sourceMiguo: {"https://dmxq22.com", "https://dmxq40.com"},
+}
+
+func (d *Downloader) duanjuBaseCandidates(source string) []string {
+	var bases []string
+	seen := map[string]bool{}
+	add := func(base string) {
+		base = strings.TrimRight(strings.TrimSpace(base), "/")
+		if base != "" && !seen[base] {
+			seen[base] = true
+			bases = append(bases, base)
+		}
+	}
+	add(d.duanjuBaseURL(source))
+	for _, backup := range duanjuBackupBases[canonicalProviderSource(source)] {
+		add(backup)
+	}
+	return bases
+}
+
+func (d *Downloader) rememberDuanjuBase(source, base string) {
+	d.providerMu.Lock()
+	if d.providerHosts == nil {
+		d.providerHosts = map[string]string{}
+	}
+	d.providerHosts[canonicalProviderSource(source)] = base
+	d.providerMu.Unlock()
+}
+
 func duanjuSourceForHost(host string) string {
 	host = strings.ToLower(strings.TrimSpace(host))
 	switch {
@@ -253,7 +285,7 @@ func duanjuSourceForHost(host string) string {
 		return sourceWuguo
 	case host == "www.shanekids.com" || host == "shanekids.com":
 		return sourceChaoguo
-	case host == "dmxq40.com" || host == "www.dmxq40.com":
+	case host == "dmxq51.com" || host == "www.dmxq51.com" || host == "dmxq22.com" || host == "www.dmxq22.com" || host == "dmxq40.com" || host == "www.dmxq40.com":
 		return sourceMiguo
 	case host == "www.duanju2.com" || host == "duanju2.com":
 		return sourceShuangguo
