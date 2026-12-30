@@ -63,7 +63,9 @@ func providerSourceForURL(raw string) string {
 		return sourceHuangguoAI
 	case host == "huangguo.video":
 		return sourceHuangguoVideo
-	case host == "tideember.cc" || host == "xqjurgek.top":
+	case host == "ferncider.cc" || host == "onyxripple.cc" || host == "reeflumen.cc" ||
+		host == "niniharbor.top" || host == "halomeadow.top" || host == "larksummit.icu" ||
+		host == "tideember.cc" || host == "xqjurgek.top":
 		return sourceHuangdou
 	case host == "hongguoduanju.com" || host == "www.hongguoduanju.com":
 		return sourceHongguo

@@ -22,17 +22,40 @@ import (
 )
 
 const (
-	huangdouBaseURL     = "https://tideember.cc"
+	huangdouBaseURL     = "https://ferncider.cc"
 	huangdouVersion     = "2.0.0"
 	huangdouDeviceType  = "web"
 	huangdouPlatformKey = "7961beb44246e3012ce228d6b5ced05a"
 )
+
+// Current entrance domains, synced from guoapp-modules/huangdou 2.0.0.
+// tideember.cc / xqjurgek.top are retired aliases and no longer serve
+// the API.
+var huangdouSites = []string{
+	huangdouBaseURL,
+	"https://onyxripple.cc",
+	"https://reeflumen.cc",
+	"https://niniharbor.top",
+	"https://halomeadow.top",
+	"https://larksummit.icu",
+}
+
+func huangdouKnownHost(host string) bool {
+	for _, site := range huangdouSites {
+		if strings.EqualFold(strings.TrimRight(site, "/"), strings.TrimRight(host, "/")) {
+			return true
+		}
+	}
+	return false
+}
 
 type huangdouAPIClient struct {
 	d         *Downloader
 	host      string
 	sessionID string
 	deviceID  string
+	anonymous bool
+	lastToken string
 }
 
 func newHuangdouAPIClient(d *Downloader) *huangdouAPIClient {
@@ -42,7 +65,7 @@ func newHuangdouAPIClient(d *Downloader) *huangdouAPIClient {
 	}
 	host := d.providerBaseURL(sourceHuangdou)
 	d.providerMu.Lock()
-	if preferred := d.providerHosts[sourceHuangdou]; preferred != "" {
+	if preferred := d.providerHosts[sourceHuangdou]; preferred != "" && (d.cfg.HuangdouURL != "" || huangdouKnownHost(preferred)) {
 		host = preferred
 	}
 	d.providerMu.Unlock()
@@ -90,6 +113,14 @@ func (d *Downloader) resolveHuangdouPlayback(ctx context.Context, client *huangd
 	}
 	data := huangdouDataMap(decoded)
 	media := firstNonEmpty(mapString(data, "m3u8"), mapString(data, "url"), mapString(data, "play_url"), mapString(data, "playUrl"))
+	if huangdouPreviewOnly(data, media, client.host) && d.huangdouRelogin(ctx, client, client.lastToken) {
+		// An expired token silently downgrades to preview instead of
+		// returning an error code; relogin once and retry.
+		if err := client.call(ctx, "/drama/play", map[string]any{"id": sourceID, "seq": strconv.Itoa(seq)}, &decoded); err == nil {
+			data = huangdouDataMap(decoded)
+			media = firstNonEmpty(mapString(data, "m3u8"), mapString(data, "url"), mapString(data, "play_url"), mapString(data, "playUrl"))
+		}
+	}
 	if huangdouPreviewOnly(data, media, client.host) {
 		return providerMedia{}, &huangdouAPIError{code: "preview", message: "黄豆仅提供试看，未取得该集正片；不会把试看内容当作完整分集"}
 	}
@@ -119,21 +150,19 @@ func (d *Downloader) resolveHuangdouPlayback(ctx context.Context, client *huangd
 }
 
 func (c *huangdouAPIClient) call(ctx context.Context, path string, data map[string]any, out *any) error {
-	retries := c.d.cfg.Retries
-	if retries < 1 {
-		retries = 1
+	attempts := c.d.cfg.Retries
+	if attempts < 1 {
+		attempts = 1
+	}
+	rotate := c.d.cfg.HuangdouURL == ""
+	if rotate && attempts < len(huangdouSites) {
+		attempts = len(huangdouSites)
 	}
 	var lastErr error
-	for attempt := 0; attempt < retries; attempt++ {
+	relogged := false
+	for attempt := 0; attempt < attempts; attempt++ {
 		if err := ctx.Err(); err != nil {
 			return err
-		}
-		if attempt > 0 {
-			select {
-			case <-time.After(time.Duration(attempt) * time.Second):
-			case <-ctx.Done():
-				return ctx.Err()
-			}
 		}
 		lastErr = c.callOnce(ctx, path, data, out)
 		if lastErr == nil {
@@ -141,10 +170,22 @@ func (c *huangdouAPIClient) call(ctx context.Context, path string, data map[stri
 		}
 		var apiErr *huangdouAPIError
 		if errors.As(lastErr, &apiErr) {
+			if apiErr.code == "2002" && !c.anonymous && !relogged && c.d.huangdouRelogin(ctx, c, c.lastToken) {
+				relogged = true
+				attempt--
+				continue
+			}
 			return lastErr
 		}
-		if c.host == huangdouBaseURL && c.d.cfg.HuangdouURL == "" {
-			c.host = "https://xqjurgek.top"
+		if rotate {
+			index := 0
+			for i, site := range huangdouSites {
+				if strings.EqualFold(strings.TrimRight(site, "/"), strings.TrimRight(c.host, "/")) {
+					index = i
+					break
+				}
+			}
+			c.host = huangdouSites[(index+1)%len(huangdouSites)]
 		}
 	}
 	return lastErr
@@ -203,7 +244,14 @@ func (c *huangdouAPIClient) callOnce(ctx context.Context, path string, data map[
 	if _, err := rand.Read(iv); err != nil {
 		return err
 	}
-	plain, err := json.Marshal(map[string]any{"token": "", "deviceId": c.deviceID, "data": data})
+	deviceID, token := c.deviceID, ""
+	if !c.anonymous {
+		if accountDeviceID, accountToken := c.d.huangdouCredentials(ctx, c); accountToken != "" {
+			deviceID, token = accountDeviceID, accountToken
+		}
+	}
+	c.lastToken = token
+	plain, err := json.Marshal(map[string]any{"token": token, "deviceId": deviceID, "data": data})
 	if err != nil {
 		return err
 	}
@@ -368,7 +416,7 @@ func huangdouDramaFromMap(item map[string]any) Drama {
 		}
 	}
 	category := firstNonEmpty(mapString(item, "category", "category_name", "categoryName"), "未分类")
-	return Drama{VIP: huangdouVIPFlag(item), ID: providerDramaID(sourceHuangdou, sourceID), Source: sourceHuangdou, SourceID: sourceID, Title: title, Name: title, Desc: firstNonEmpty(mapString(item, "description"), mapString(item, "summary")), Intro: firstNonEmpty(mapString(item, "description"), mapString(item, "summary")), Cover: cover, CoverURL: cover, CategoryName: category, ChannelName: "tideember.cc", Remark: remark, TotalEpisode: mapString(item, "episode_count"), EpisodeCount: mapString(item, "episode_count"), Tags: mapStringSlice(item, "tags"), ReleaseStatus: releaseStatus, Heat: mapString(item, "hot_rate"), Views: normalizeViews(mapString(item, "click")), OnlineDate: providerReleaseDate(mapString(item, "issue_date"))}
+	return Drama{VIP: huangdouVIPFlag(item), ID: providerDramaID(sourceHuangdou, sourceID), Source: sourceHuangdou, SourceID: sourceID, Title: title, Name: title, Desc: firstNonEmpty(mapString(item, "description"), mapString(item, "summary")), Intro: firstNonEmpty(mapString(item, "description"), mapString(item, "summary")), Cover: cover, CoverURL: cover, CategoryName: category, ChannelName: "ferncider.cc", Remark: remark, TotalEpisode: mapString(item, "episode_count"), EpisodeCount: mapString(item, "episode_count"), Tags: mapStringSlice(item, "tags"), ReleaseStatus: releaseStatus, Heat: mapString(item, "hot_rate"), Views: normalizeViews(mapString(item, "click")), OnlineDate: providerReleaseDate(mapString(item, "issue_date"))}
 }
 
 func huangdouDataMap(v any) map[string]any {
