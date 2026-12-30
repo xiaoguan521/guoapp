@@ -123,6 +123,37 @@ func yaguoDramaFromNode(node map[string]any, base string) Drama {
 	}
 }
 
+var yaguoCategoryTypes struct {
+	sync.Mutex
+	types map[string]string
+}
+
+func rememberYaguoCategoryType(id, categoryType string) {
+	if id == "" || categoryType == "" {
+		return
+	}
+	yaguoCategoryTypes.Lock()
+	if yaguoCategoryTypes.types == nil {
+		yaguoCategoryTypes.types = map[string]string{}
+	}
+	yaguoCategoryTypes.types[id] = categoryType
+	yaguoCategoryTypes.Unlock()
+}
+
+func yaguoCatalogType(classID string) string {
+	yaguoCategoryTypes.Lock()
+	categoryType := yaguoCategoryTypes.types[classID]
+	yaguoCategoryTypes.Unlock()
+	if categoryType != "" {
+		return categoryType
+	}
+	switch classID {
+	case "1", "2", "3", "7":
+		return classID
+	}
+	return "1"
+}
+
 func (d *Downloader) fetchYaguoCategories(ctx context.Context) ([]nativeCategory, error) {
 	response, err := d.duanjuYaguoRequest(ctx, "/cloud/v2/theater/classes", nil)
 	if err != nil {
@@ -130,7 +161,7 @@ func (d *Downloader) fetchYaguoCategories(ctx context.Context) ([]nativeCategory
 	}
 	var categories []nativeCategory
 	seen := map[string]bool{}
-	appendClass := func(entries []any) {
+	appendClass := func(entries []any, withType bool) {
 		for _, entry := range entries {
 			node, ok := entry.(map[string]any)
 			if !ok {
@@ -142,15 +173,24 @@ func (d *Downloader) fetchYaguoCategories(ctx context.Context) ([]nativeCategory
 				continue
 			}
 			seen[id] = true
+			if withType {
+				rememberYaguoCategoryType(id, duanjuFindString(node, "type"))
+			}
 			categories = append(categories, nativeCategory{ID: id, Name: name})
 		}
 	}
-	for _, group := range duanjuFindList(response, "data") {
-		mapped, ok := group.(map[string]any)
-		if !ok {
-			continue
+	// Current shape: data.list holds top classes, each carrying the
+	// home_page type for that category. Older shape: data is a list of
+	// groups with alg_class entries and no per-category type.
+	appendClass(duanjuFindList(duanjuFindMap(response, "data"), "list"), true)
+	if len(categories) == 0 {
+		for _, group := range duanjuFindList(response, "data") {
+			mapped, ok := group.(map[string]any)
+			if !ok {
+				continue
+			}
+			appendClass(duanjuFindList(mapped, "alg_class"), false)
 		}
-		appendClass(duanjuFindList(mapped, "alg_class"))
 	}
 	if len(categories) == 0 {
 		return nil, errors.New("芽果未返回有效分类")
@@ -183,7 +223,7 @@ func (d *Downloader) fetchYaguoCatalogPage(ctx context.Context, page int, catego
 	}
 	response, err := d.duanjuYaguoRequest(ctx, "/cloud/v2/theater/home_page", url.Values{
 		"theater_class_id": {classID},
-		"type":             {"1"},
+		"type":             {yaguoCatalogType(classID)},
 		"class2_ids":       {"0"},
 		"page_num":         {strconv.Itoa(page)},
 		"page_size":        {"24"},
