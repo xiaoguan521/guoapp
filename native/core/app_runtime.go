@@ -51,6 +51,8 @@ type Downloader struct {
 	providerHosts          map[string]string
 	huangguoAIRoutes       []string
 	huangguoAIRouteChecked bool
+	discoveredProviderHosts map[string][]string
+	huangguoAIDiscoveredAt  time.Time
 	limiter                *requestLimiter
 	proxyRouter            *proxyRouter
 	hongguoOnce            sync.Once

@@ -34,7 +34,7 @@ const (
 )
 
 var (
-	huangguoAIBaseURL    = "https://huangguoai.ai"
+	huangguoAIBaseURL    = "https://huangguoai.com"
 	huangguoVideoBaseURL = "https://huangguo.video"
 
 	huangguoAIDiscoveredHosts sync.Map
@@ -42,7 +42,7 @@ var (
 	huangguoAIRouteDataPattern = regexp.MustCompile(`(?is)data-url\s*=\s*["'](https?://[^"'\s]+)["']`)
 	huangguoAIRouteLinkPattern = regexp.MustCompile(`(?is)href\s*=\s*["'](https?://[^"'\s]+)["']`)
 
-	huangguoAIContentHosts = []string{"rurhvbhx.cc", "kmexvuoz.cc", "hwqlgzvsk.cc", "ediayikma.cc", "agdkczeyx.cc"}
+	huangguoAIContentHosts = []string{"tsfvpxodxtk.cc", "tegwqhtf.cc", "lbvrhyir.cc", "ediayikma.cc", "agdkczeyx.cc", "xxbgwypx.cc", "rurhvbhx.cc", "kmexvuoz.cc", "hwqlgzvsk.cc"}
 
 	huangguoAISlugs     = []string{"recommend", "newest", "ai-duanju", "ai-manju", "ai-huanlian", "ai-mogai", "ranks/hot"}
 	huangguoAITypeNames = map[string]string{"recommend": "精选推荐", "newest": "最近上新", "ai-duanju": "AI成人短剧", "ai-manju": "AI成人漫剧", "ai-huanlian": "AI换脸", "ai-mogai": "AI魔改", "ranks/hot": "排行榜"}
@@ -110,7 +110,7 @@ func isHuangguoProviderSource(source string) bool {
 func canonicalProviderSource(source string) string {
 	key := strings.ToLower(strings.TrimSpace(source))
 	switch key {
-	case "huangguo", "huangguoai", "huangguoai.ai":
+	case "huangguo", "huangguoai", "huangguoai.com", "huangguoai.ai":
 		return sourceHuangguoAI
 	case "huangguo-video", "huangguo.video":
 		return sourceHuangguoVideo
@@ -254,6 +254,24 @@ func (d *Downloader) fetchHuangguoAIChapters(ctx context.Context, sourceID strin
 }
 
 func (d *Downloader) fetchHuangguoAIDetail(ctx context.Context, sourceID string) (Drama, []Chapter, error) {
+	drama, chapters, err := newHuangguoAIClient(d).fetchDetail(ctx, sourceID)
+	if err == nil && len(chapters) > 0 {
+		return drama, chapters, nil
+	}
+	htmlDrama, htmlChapters, htmlErr := d.fetchHuangguoAIDetailHTML(ctx, sourceID)
+	if htmlErr == nil && len(htmlChapters) > 0 {
+		return htmlDrama, htmlChapters, nil
+	}
+	if err == nil {
+		return drama, chapters, nil
+	}
+	if htmlErr != nil {
+		return Drama{}, nil, errors.Join(err, htmlErr)
+	}
+	return htmlDrama, htmlChapters, nil
+}
+
+func (d *Downloader) fetchHuangguoAIDetailHTML(ctx context.Context, sourceID string) (Drama, []Chapter, error) {
 	sourceID = strings.Trim(strings.TrimSpace(sourceID), "/")
 	sourceID = strings.TrimPrefix(sourceID, "detail/")
 	sourceID = strings.TrimPrefix(sourceID, "video/")
@@ -571,7 +589,7 @@ func huangguoAIIsDeprecatedRoute(raw string) bool {
 		return false
 	}
 	host := strings.ToLower(parsed.Hostname())
-	return host == "huangguoai.com" || strings.HasSuffix(host, ".huangguoai.com")
+	return host == "huangguoai.ai" || strings.HasSuffix(host, ".huangguoai.ai")
 }
 
 func huangguoAIIsHostRoute(raw string, contentOnly bool) bool {
@@ -583,7 +601,7 @@ func huangguoAIIsHostRoute(raw string, contentOnly bool) bool {
 	if contentOnly {
 		return huangguoAIIsContentHost(host)
 	}
-	return host == "huangguoai.ai" || huangguoAIIsContentHost(host)
+	return host == "huangguoai.com" || host == "huangguoai.ai" || huangguoAIIsContentHost(host)
 }
 
 var huangguoAIExcludedHosts = []string{"t.me", "x.com", "twitter.com", "yandex.ru", "googletagmanager.com", "google-analytics.com", "google.com", "gstatic.com", "cloudflare.com"}
@@ -616,7 +634,7 @@ func huangguoAIIsKnownHost(raw string) bool {
 		return false
 	}
 	host := strings.ToLower(parsed.Hostname())
-	return host == "huangguoai.ai" || huangguoAIIsContentHost(host)
+	return host == "huangguoai.com" || host == "huangguoai.ai" || huangguoAIIsContentHost(host)
 }
 
 func mediaEdgeHost(raw string) string {
@@ -645,7 +663,7 @@ func huangguoAIContentOrigin(raw string) (origin, host string, ok bool) {
 		return "", "", false
 	}
 	host = strings.ToLower(strings.TrimSuffix(parsed.Hostname(), "."))
-	if host == "" || host == "huangguoai.ai" || strings.HasSuffix(host, ".huangguoai.ai") || host == "huangguoai.pages.dev" || host == "huangguoai.gitlab.io" || huangguoAIIsDeprecatedRoute(parsed.String()) || huangguoAIHostIn(host, huangguoAIExcludedHosts) {
+	if host == "" || host == "huangguoai.com" || strings.HasSuffix(host, ".huangguoai.com") || host == "huangguoai.pages.dev" || host == "huangguoai.gitlab.io" || huangguoAIIsDeprecatedRoute(parsed.String()) || huangguoAIHostIn(host, huangguoAIExcludedHosts) {
 		return "", "", false
 	}
 	return parsed.Scheme + "://" + parsed.Host, host, true
@@ -694,6 +712,9 @@ func (d *Downloader) searchHuangguoAI(ctx context.Context, query string, page in
 		return nil, false, errors.New("搜索关键词不能为空")
 	}
 	page = max(1, page)
+	if items, more, err := newHuangguoAIClient(d).fetchSearch(ctx, query, page); err == nil && len(items) > 0 {
+		return items, more, nil
+	}
 	escaped := url.PathEscape(query)
 	addRoute := func(routes []string, seen map[string]bool, bases *[]string) {
 		for _, route := range routes {

@@ -59,7 +59,7 @@ func providerSourceForURL(raw string) string {
 	}
 	host := strings.ToLower(parsed.Hostname())
 	switch {
-	case host == "huangguoai.ai" || huangguoAIIsContentHost(host):
+	case host == "huangguoai.com" || host == "huangguoai.ai" || huangguoAIIsContentHost(host) || isHuangguoAIMirrorHost(host):
 		return sourceHuangguoAI
 	case host == "huangguo.video":
 		return sourceHuangguoVideo
@@ -182,6 +182,14 @@ func (d *Downloader) resolveProviderMedia(ctx context.Context, task Task) (provi
 				return providerMedia{}, err
 			}
 			media.Referer = client.host + "/home"
+		}
+	}
+	if chapter.Source == sourceHuangguoAI {
+		if _, sourceID, valid := splitProviderDramaID(task.DramaID); valid {
+			if resolved, err := d.resolveHuangguoAIMedia(ctx, sourceID, chapter.EpisodeString(task.Index)); err == nil {
+				media = resolved
+				chapter.PageURL = ""
+			}
 		}
 	}
 	if chapter.PageURL != "" && (chapter.Source == sourceHuangguoAI || chapter.Source == sourceHuangguoVideo) {
