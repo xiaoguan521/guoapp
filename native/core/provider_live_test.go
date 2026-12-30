@@ -761,7 +761,6 @@ func TestLiveYingguoAndLuguoPlayback(t *testing.T) {
 		{source: sourceLiguo, category: "20"},
 		{source: sourceJuguo, category: "66"},
 		{source: sourceZaoguo, category: "29"},
-		{source: sourceNingguo, category: "1"},
 		{source: sourceMangguo, category: "20"},
 	} {
 		t.Run(scenario.source, func(t *testing.T) {

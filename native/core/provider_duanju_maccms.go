@@ -325,7 +325,7 @@ func (d *Downloader) fetchMaccmsCatalogPage(ctx context.Context, source string, 
 		} else {
 			address = fmt.Sprintf("%s/vodtype/%s.html", base, url.PathEscape(class))
 		}
-	case sourceChengguo, sourceXiaoguo, sourceZaoguo, sourceNingguo, sourceMangguo:
+	case sourceChengguo, sourceXiaoguo, sourceZaoguo, sourceMangguo:
 		class := strings.TrimSpace(category)
 		if class == "" || class == "all" {
 			class = duanjuStaticCategories[source][0].ID
@@ -552,7 +552,7 @@ func maccmsDetailCandidates(source, base, sourceID string) []string {
 			fmt.Sprintf("%s/vodplay/%s-1-1/", base, sourceID),
 			fmt.Sprintf("%s/vodplay/%s-1-1.html", base, sourceID),
 		}
-	case sourceZaoguo, sourceNingguo, sourceMangguo:
+	case sourceZaoguo, sourceMangguo:
 		// 详情页没有播放数据，真实地址只在播放页上。
 		return []string{
 			fmt.Sprintf("%s/index.php/vod/play/id/%s/sid/1/nid/1.html", base, sourceID),
