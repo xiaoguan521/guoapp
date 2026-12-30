@@ -23,7 +23,7 @@ func maccmsContractCases(t *testing.T) []providerContractCase {
 		sourceChengguo: "巨乳", sourceXiaoguo: "巨乳",
 		sourceYingguo: "中文字幕", sourceLuguo: "中文字幕",
 		sourceLiguo: "国产", sourceJuguo: "中文字幕", sourceZaoguo: "中文字幕",
-		sourceNingguo: "国产自拍", sourceMangguo: "视频二区",
+		sourceMangguo: "视频二区",
 	}
 	var cases []providerContractCase
 	for _, spec := range duanjuProviderCatalog {
@@ -60,7 +60,7 @@ func TestMaccmsSourcesAreFullyWired(t *testing.T) {
 		// 樱果与露果则在模板里根本没有分页控件。
 		switch item.source {
 		case sourceMiguo, sourceYingguo, sourceLuguo, sourceLiguo, sourceJuguo,
-			sourceZaoguo, sourceNingguo, sourceMangguo:
+			sourceZaoguo, sourceMangguo:
 		default:
 			if !duanjuSupportsPaging(item.source) {
 				t.Fatalf("%s must look pageable in the app", item.source)

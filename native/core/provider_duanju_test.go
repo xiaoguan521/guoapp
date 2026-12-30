@@ -2,8 +2,6 @@ package core
 
 import (
 	"context"
-	"crypto/aes"
-	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -253,47 +251,7 @@ func TestDuanjuMaccmsPlayerIgnoresBuiltInSampleClip(t *testing.T) {
 	}
 }
 
-func TestDuanjuNiuguoDecryptsResponseWithRequestURIKey(t *testing.T) {
-	payload := `{"status":0,"msg":"ok","data":[{"vod_id":575258,"vod_name":"牛果样本","vod_pic":"https://pic.example.cn/a.jpg","vod_remarks":"已完结","vod_douban_score":"4.5"}]}`
-	block, err := aes.NewCipher(niuguoDecryptKey("/list?class=&ord"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	padded := pkcs7Pad([]byte(payload), aes.BlockSize)
-	encrypted := make([]byte, len(padded))
-	for offset := 0; offset < len(padded); offset += aes.BlockSize {
-		block.Encrypt(encrypted[offset:offset+aes.BlockSize], padded[offset:offset+aes.BlockSize])
-	}
-	encoded := base64.StdEncoding.EncodeToString(encrypted)
 
-	decoded, err := niuguoDecryptResponse([]byte(encoded), niuguoDecryptKey("/list?class=&ord"))
-	if err != nil {
-		t.Fatalf("niuguo decrypt failed: %v", err)
-	}
-	items := niuguoCatalogItems(decoded, "https://ccc.example.cn")
-	if len(items) != 1 || items[0].ID != "niuguo:575258" {
-		t.Fatalf("niuguo catalog items are wrong: %+v", items)
-	}
-	if items[0].DisplayTitle() != "牛果样本" || items[0].Remark != "已完结" {
-		t.Fatalf("niuguo drama metadata is wrong: %+v", items[0])
-	}
-	if _, err := niuguoDecryptResponse([]byte(encoded), niuguoDecryptKey("/list?class=都市&ord")); err == nil {
-		t.Fatal("niuguo accepted the wrong request key")
-	}
-	if _, err := niuguoDecryptResponse([]byte("not base64!!"), niuguoDecryptKey("/list?class=&ord")); err == nil {
-		t.Fatal("niuguo accepted invalid base64")
-	}
-}
-
-func TestDuanjuNiuguoRequestURIUsesEscapedQuery(t *testing.T) {
-	address := "https://ccc.example.cn/list?class=&order=%E6%9C%80%E6%96%B0&page=1"
-	if got := niuguoRequestURI(address); got != "/list?class=&order=%E6%9C%80%E6%96%B0&page=1" {
-		t.Fatalf("niuguo request uri is wrong: %q", got)
-	}
-	if got := niuguoDecryptKey(niuguoRequestURI(address)); string(got) != "/list?class=&ord" {
-		t.Fatalf("niuguo key derivation is wrong: %q", got)
-	}
-}
 
 func TestDuanjuMaccmsAcceptsHashedClassNamesAndWidenedEpisodes(t *testing.T) {
 	document, err := html.Parse(strings.NewReader(`<html><body>
@@ -385,7 +343,7 @@ func TestDuanjuHeguoParsesNextDataWrappedResponses(t *testing.T) {
 }
 
 func TestDuanjuSearchAndPagingSupportMatchesCatalog(t *testing.T) {
-	supported := []string{sourceYaguo, sourceMaoguo, sourceFanguo, sourceGuanguo, sourceHeguo, sourceXingguo, sourceHuaguo, sourceNiuguo, sourceWuguo}
+	supported := []string{sourceYaguo, sourceMaoguo, sourceFanguo, sourceGuanguo, sourceHeguo, sourceXingguo, sourceHuaguo, sourceWuguo}
 	for _, source := range supported {
 		if !duanjuSupportsSearch(source) {
 			t.Fatalf("%s should support online search", source)
@@ -496,16 +454,6 @@ func TestDuanjuNormalizePlaybackURLStripsTrailingPunctuation(t *testing.T) {
 	}
 }
 
-func TestDuanjuNiuguoResolverRejectsMissingEpisodeID(t *testing.T) {
-	d := &Downloader{cfg: Config{Retries: 1}, limiter: newRequestLimiter(2, 0), providerHosts: map[string]string{}}
-	_, err := d.resolveNiuguoMedia(context.Background(), Task{Chapter: Chapter{Source: sourceNiuguo}})
-	if err == nil {
-		t.Fatal("niuguo resolver accepted an empty episode id")
-	}
-	if !strings.Contains(err.Error(), "解析 ID") {
-		t.Fatalf("niuguo resolver error is unhelpful: %v", err)
-	}
-}
 
 func TestDuanjuGuanguoEmptyDetailIsReportedAsUpstream(t *testing.T) {
 	d, _ := duanjuFixtureDownloader(t, func(writer http.ResponseWriter, request *http.Request) {
@@ -670,77 +618,7 @@ func TestXingguoWalkDrivesTheWholeCatalogUpdate(t *testing.T) {
 	}
 }
 
-func TestNiuguoCatalogSendsTypeIDInsteadOfClass(t *testing.T) {
-	var queries []url.Values
-	d, server := duanjuFixtureDownloader(t, func(w http.ResponseWriter, r *http.Request) {
-		queries = append(queries, r.URL.Query())
-		payload := `{"status":0,"msg":"ok","data":[{"vod_id":575258,"vod_name":"牛果样本","vod_pic":"https://pic.example.cn/a.jpg","vod_remarks":"已完结","vod_douban_score":"4.5"}]}`
-		block, err := aes.NewCipher(niuguoDecryptKey(niuguoRequestURI("http://" + r.Host + r.URL.String())))
-		if err != nil {
-			t.Errorf("fixture cipher failed: %v", err)
-			return
-		}
-		padded := pkcs7Pad([]byte(payload), aes.BlockSize)
-		encrypted := make([]byte, len(padded))
-		for offset := 0; offset < len(padded); offset += aes.BlockSize {
-			block.Encrypt(encrypted[offset:offset+aes.BlockSize], padded[offset:offset+aes.BlockSize])
-		}
-		w.Header().Set("Content-Type", "text/plain")
-		io.WriteString(w, base64.StdEncoding.EncodeToString(encrypted))
-	})
-	d.providerHosts[sourceNiuguo] = server.URL
-	for _, category := range []string{"5", "1", "2", "4", "3"} {
-		if _, _, err := d.fetchNiuguoCatalogPage(context.Background(), 1, category); err != nil {
-			t.Fatalf("niuguo catalog for %q failed: %v", category, err)
-		}
-	}
-	if len(queries) != 5 {
-		t.Fatalf("expected 5 requests, got %d", len(queries))
-	}
-	for index, query := range queries {
-		want := []string{"5", "1", "2", "4", "3"}[index]
-		if query.Get("type_id") != want {
-			t.Fatalf("request %d sent type_id=%q want %q", index, query.Get("type_id"), want)
-		}
-		if query.Get("class") != "" {
-			t.Fatalf("request %d must not send class, got %q", index, query.Get("class"))
-		}
-	}
-}
 
-func TestNiuguoCategoryAndBoardIDsMatchTypeIDs(t *testing.T) {
-	want := map[string]string{"5": "短剧", "1": "电影", "2": "电视剧", "4": "动漫", "3": "综艺"}
-	static := duanjuStaticCategories[sourceNiuguo]
-	if len(static) != len(want) {
-		t.Fatalf("niuguo should expose %d categories, got %d", len(want), len(static))
-	}
-	for _, entry := range static {
-		if want[entry.ID] != entry.Name {
-			t.Fatalf("niuguo category %q is named %q", entry.ID, entry.Name)
-		}
-		delete(want, entry.ID)
-	}
-	if len(want) != 0 {
-		t.Fatalf("niuguo categories are missing: %v", want)
-	}
-	typeIDs := map[string]string{"5": "短剧", "1": "电影", "2": "电视剧", "4": "动漫", "3": "综艺"}
-	seen := map[string]bool{}
-	for _, board := range rankingBoards {
-		if board.Source != sourceNiuguo {
-			continue
-		}
-		if seen[board.path] {
-			t.Fatalf("niuguo board %s reuses category %q", board.ID, board.path)
-		}
-		seen[board.path] = true
-		if _, found := typeIDs[board.path]; !found {
-			t.Fatalf("niuguo board %s uses %q which is not a type_id", board.ID, board.path)
-		}
-	}
-	if len(seen) != 5 {
-		t.Fatalf("niuguo should expose 5 distinct boards, got %d", len(seen))
-	}
-}
 
 func TestDuanjuMaccmsSourceIDHandlesLineAndPartPaths(t *testing.T) {
 	cases := map[string]string{

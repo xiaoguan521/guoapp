@@ -14,7 +14,6 @@ const (
 	sourceHeguo     = "heguo"
 	sourceXingguo   = "xingguo"
 	sourceHuaguo    = "huaguo"
-	sourceNiuguo    = "niuguo"
 	sourceWuguo     = "wuguo"
 	sourceChaoguo   = "chaoguo"
 	sourceMiguo     = "miguo"
@@ -31,7 +30,6 @@ const (
 	sourceLiguo     = "liguo"
 	sourceJuguo     = "juguo"
 	sourceZaoguo    = "zaoguo"
-	sourceNingguo   = "ningguo"
 	sourceMangguo   = "mangguo"
 
 	duanjuMaxBodyBytes = 8 * 1024 * 1024
@@ -48,26 +46,22 @@ var (
 	heguoBaseURL     = "https://www.kuaikaw.cn"
 	xingguoBaseURL   = "http://read.api.duodutek.com"
 	huaguoBaseURL    = "https://www.zywest263.com"
-	niuguoBaseURL    = "https://ccc.chaojichaojichanga.com:35620"
-	niuguoParseURL   = "http://ccs.jshh.gzbaoxian.com"
-	niuguoParseURL2  = "http://101.42.92.211:5560"
 	wuguoBaseURL     = "https://www.duanju55.com"
 	chaoguoBaseURL   = "https://www.shanekids.com"
-	miguoBaseURL     = "https://dmxq40.com"
+	miguoBaseURL     = "https://dmxq51.com"
 	shuangguoBaseURL = "https://www.duanju2.com"
 	yanguoBaseURL    = "https://xqxq1.cc"
 	taoguoBaseURL    = "https://lujj31.buzz"
 	youguoBaseURL    = "https://youavhub.com"
 	liuguoBaseURL    = "https://www.llsp.me"
 	meiguoBaseURL    = "https://shiresm.lol"
-	chengguoBaseURL  = "https://a.qingyiduz.xyz"
+	chengguoBaseURL  = "http://a.qingyiduz.xyz"
 	xiaoguoBaseURL   = "https://yese.co"
 	yingguoBaseURL   = "https://missav02.xyz"
 	luguoBaseURL     = "https://luyitian.com"
 	liguoBaseURL     = "https://ririlu.cc"
 	juguoBaseURL     = "https://4tw3gy653a.bulunhufait.buzz"
 	zaoguoBaseURL    = "https://www.yhsp5.yachts/cn/home/web"
-	ningguoBaseURL   = "https://toptv15.cyou"
 	mangguoBaseURL   = "https://zsrqab03.zsrenqi.xyz"
 )
 
@@ -96,7 +90,6 @@ var duanjuProviderCatalog = []duanjuSourceSpec{
 	{ID: sourceHeguo, Name: "河果", Base: heguoBaseURL, Kind: "next", Searcher: true, Paged: true},
 	{ID: sourceXingguo, Name: "星果", Base: xingguoBaseURL, Kind: "api", Searcher: true, Paged: true},
 	{ID: sourceHuaguo, Name: "花果", Base: huaguoBaseURL, Kind: "maccms", Searcher: true, Paged: true},
-	{ID: sourceNiuguo, Name: "牛果", Base: niuguoBaseURL, Kind: "api", Searcher: true, Paged: true},
 	{ID: sourceWuguo, Name: "伍果", Base: wuguoBaseURL, Kind: "maccms", Searcher: true, Paged: true},
 	{ID: sourceChaoguo, Name: "超果", Base: chaoguoBaseURL, Kind: "web", Searcher: true, Paged: true},
 	{ID: sourceMiguo, Name: "米果", Base: miguoBaseURL, Kind: "maccms", Searcher: true},
@@ -114,7 +107,6 @@ var duanjuProviderCatalog = []duanjuSourceSpec{
 	{ID: sourceLiguo, Name: "荔果", Base: liguoBaseURL, Kind: "maccms", Searcher: true, Single: true},
 	{ID: sourceJuguo, Name: "橘果", Base: juguoBaseURL, Kind: "maccms", Searcher: true, Single: true},
 	{ID: sourceZaoguo, Name: "枣果", Base: zaoguoBaseURL, Kind: "maccms", Searcher: true, Single: true},
-	{ID: sourceNingguo, Name: "柠果", Base: ningguoBaseURL, Kind: "maccms", Searcher: true, Single: true},
 	{ID: sourceMangguo, Name: "芒果", Base: mangguoBaseURL, Kind: "maccms", Searcher: true, Single: true},
 }
 
@@ -144,7 +136,6 @@ var duanjuSourceAliases = map[string]string{
 	"heguo": "heguo", "hema": sourceHeguo, "河马": sourceHeguo, "www.kuaikaw.cn": sourceHeguo, "kuaikaw.cn": sourceHeguo,
 	"xingguo": "xingguo", "xingxing": sourceXingguo, "星星": sourceXingguo, "read.api.duodutek.com": sourceXingguo,
 	"huaguo": "huaguo", "huasheng": sourceHuaguo, "花生": sourceHuaguo, "www.zywest263.com": sourceHuaguo,
-	"niuguo": "niuguo", "niuniu": sourceNiuguo, "牛牛": sourceNiuguo,
 	"wuguo": "wuguo", "wuwu": sourceWuguo, "五五": sourceWuguo, "www.duanju55.com": sourceWuguo,
 	"chaoguo": "chaoguo", "chaoduanju": sourceChaoguo, "超短剧": sourceChaoguo, "超果": sourceChaoguo,
 	"shanekids": sourceChaoguo, "www.shanekids.com": sourceChaoguo, "shanekids.com": sourceChaoguo,
@@ -177,8 +168,6 @@ var duanjuSourceAliases = map[string]string{
 	"zaoguo":           "zaoguo", "枣果": sourceZaoguo, "银河视频": sourceZaoguo,
 	"yhsp5.yachts": sourceZaoguo, "www.yhsp5.yachts": sourceZaoguo,
 	"yhsp9.homes": sourceZaoguo, "www.yhsp9.homes": sourceZaoguo,
-	"ningguo": "ningguo", "柠果": sourceNingguo, "愛豆AV": sourceNingguo,
-	"toptv15.cyou": sourceNingguo, "www.toptv15.cyou": sourceNingguo,
 	"mangguo": "mangguo", "芒果": sourceMangguo, "真实人妻": sourceMangguo,
 	"zsrenqi.xyz": sourceMangguo,
 }
@@ -230,6 +219,38 @@ func (d *Downloader) duanjuBaseURL(source string) string {
 	return base
 }
 
+// Backup entrances for sources whose domains rotate as a family.
+// Verified live 2026-12-30: dmxq40.com dead, dmxq51/dmxq22 same site.
+var duanjuBackupBases = map[string][]string{
+	sourceMiguo: {"https://dmxq22.com", "https://dmxq40.com"},
+}
+
+func (d *Downloader) duanjuBaseCandidates(source string) []string {
+	var bases []string
+	seen := map[string]bool{}
+	add := func(base string) {
+		base = strings.TrimRight(strings.TrimSpace(base), "/")
+		if base != "" && !seen[base] {
+			seen[base] = true
+			bases = append(bases, base)
+		}
+	}
+	add(d.duanjuBaseURL(source))
+	for _, backup := range duanjuBackupBases[canonicalProviderSource(source)] {
+		add(backup)
+	}
+	return bases
+}
+
+func (d *Downloader) rememberDuanjuBase(source, base string) {
+	d.providerMu.Lock()
+	if d.providerHosts == nil {
+		d.providerHosts = map[string]string{}
+	}
+	d.providerHosts[canonicalProviderSource(source)] = base
+	d.providerMu.Unlock()
+}
+
 func duanjuSourceForHost(host string) string {
 	host = strings.ToLower(strings.TrimSpace(host))
 	switch {
@@ -247,13 +268,11 @@ func duanjuSourceForHost(host string) string {
 		return sourceXingguo
 	case host == "www.zywest263.com" || host == "zywest263.com":
 		return sourceHuaguo
-	case host == "ccc.chaojichaojichanga.com":
-		return sourceNiuguo
 	case host == "www.duanju55.com" || host == "duanju55.com":
 		return sourceWuguo
 	case host == "www.shanekids.com" || host == "shanekids.com":
 		return sourceChaoguo
-	case host == "dmxq40.com" || host == "www.dmxq40.com":
+	case host == "dmxq51.com" || host == "www.dmxq51.com" || host == "dmxq22.com" || host == "www.dmxq22.com" || host == "dmxq40.com" || host == "www.dmxq40.com":
 		return sourceMiguo
 	case host == "www.duanju2.com" || host == "duanju2.com":
 		return sourceShuangguo
@@ -283,8 +302,6 @@ func duanjuSourceForHost(host string) string {
 		return sourceZaoguo
 	case host == "yhsp9.homes" || host == "www.yhsp9.homes":
 		return sourceZaoguo
-	case host == "toptv15.cyou" || host == "www.toptv15.cyou":
-		return sourceNingguo
 	case host == "zsrenqi.xyz" || host == "zsrqab03.zsrenqi.xyz":
 		return sourceMangguo
 	default:
@@ -307,7 +324,7 @@ func validDuanjuCategory(source, category string) bool {
 			return true
 		}
 		return webProviderNumericID.MatchString(strings.SplitN(category, "-", 2)[0])
-	case sourceHeguo, sourceYaguo, sourceNiuguo:
+	case sourceHeguo, sourceYaguo:
 		return webProviderNumericID.MatchString(strings.SplitN(category, "-", 2)[0])
 	case sourceFanguo, sourceGuanguo:
 		return true
@@ -388,13 +405,6 @@ var duanjuStaticCategories = map[string][]duanjuCategory{
 		{ID: "1289", Name: "推荐三"},
 		{ID: "1290", Name: "推荐四"},
 		{ID: "1291", Name: "推荐五"},
-	},
-	sourceNiuguo: {
-		{ID: "5", Name: "短剧"},
-		{ID: "1", Name: "电影"},
-		{ID: "2", Name: "电视剧"},
-		{ID: "4", Name: "动漫"},
-		{ID: "3", Name: "综艺"},
 	},
 	sourceHeguo: {
 		{ID: "462", Name: "甜宠"},
@@ -478,20 +488,6 @@ var duanjuStaticCategories = map[string][]duanjuCategory{
 		{ID: "34", Name: "欧美精品"},
 		{ID: "35", Name: "动漫精品"},
 		{ID: "36", Name: "三级伦理"},
-	},
-	sourceNingguo: {
-		{ID: "1", Name: "国产自拍"},
-		{ID: "2", Name: "国产传媒"},
-		{ID: "3", Name: "探花系列"},
-		{ID: "4", Name: "人妻熟女"},
-		{ID: "5", Name: "日本无码"},
-		{ID: "6", Name: "美乳巨乳"},
-		{ID: "7", Name: "强制侵犯"},
-		{ID: "8", Name: "制服诱惑"},
-		{ID: "9", Name: "绝色佳人"},
-		{ID: "10", Name: "家庭乱伦"},
-		{ID: "11", Name: "绝顶潮吹"},
-		{ID: "12", Name: "网红主播"},
 	},
 	sourceMangguo: {
 		{ID: "20", Name: "视频二区"},

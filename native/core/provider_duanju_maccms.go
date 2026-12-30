@@ -325,7 +325,7 @@ func (d *Downloader) fetchMaccmsCatalogPage(ctx context.Context, source string, 
 		} else {
 			address = fmt.Sprintf("%s/vodtype/%s.html", base, url.PathEscape(class))
 		}
-	case sourceChengguo, sourceXiaoguo, sourceZaoguo, sourceNingguo, sourceMangguo:
+	case sourceChengguo, sourceXiaoguo, sourceZaoguo, sourceMangguo:
 		class := strings.TrimSpace(category)
 		if class == "" || class == "all" {
 			class = duanjuStaticCategories[source][0].ID
@@ -408,7 +408,26 @@ func (d *Downloader) fetchMaccmsCatalogPage(ctx context.Context, source string, 
 	default:
 		return nil, false, errors.New("该站源没有网页目录")
 	}
-	document, finalURL, err := d.fetchProviderPage(ctx, address, base+"/", duanjuUserAgent)
+	var document *html.Node
+	var finalURL string
+	var err error
+	for _, candidate := range d.duanjuBaseCandidates(source) {
+		attempt := address
+		if candidate != base {
+			attempt = candidate + strings.TrimPrefix(address, base)
+		}
+		document, finalURL, err = d.fetchProviderPage(ctx, attempt, candidate+"/", duanjuUserAgent)
+		if err == nil {
+			if candidate != base {
+				d.rememberDuanjuBase(source, candidate)
+				base = candidate
+			}
+			break
+		}
+		if ctx.Err() != nil {
+			break
+		}
+	}
 	if err != nil {
 		return nil, false, err
 	}
@@ -423,9 +442,15 @@ func (d *Downloader) fetchMaccmsCatalogPage(ctx context.Context, source string, 
 
 func (d *Downloader) fetchMaccmsDetail(ctx context.Context, source, sourceID string) (Drama, []Chapter, error) {
 	base := d.duanjuBaseURL(source)
-	candidates := maccmsDetailCandidates(source, base, sourceID)
+	var candidates []string
+	for _, candidateBase := range d.duanjuBaseCandidates(source) {
+		candidates = append(candidates, maccmsDetailCandidates(source, candidateBase, sourceID)...)
+	}
 	var lastErr error
 	for _, address := range candidates {
+		if parsed, parseErr := url.Parse(address); parseErr == nil && parsed.Host != "" {
+			base = parsed.Scheme + "://" + parsed.Host
+		}
 		document, finalURL, err := d.fetchProviderPage(ctx, address, base+"/", duanjuUserAgent)
 		if err != nil {
 			lastErr = err
@@ -527,7 +552,7 @@ func maccmsDetailCandidates(source, base, sourceID string) []string {
 			fmt.Sprintf("%s/vodplay/%s-1-1/", base, sourceID),
 			fmt.Sprintf("%s/vodplay/%s-1-1.html", base, sourceID),
 		}
-	case sourceZaoguo, sourceNingguo, sourceMangguo:
+	case sourceZaoguo, sourceMangguo:
 		// 详情页没有播放数据，真实地址只在播放页上。
 		return []string{
 			fmt.Sprintf("%s/index.php/vod/play/id/%s/sid/1/nid/1.html", base, sourceID),
