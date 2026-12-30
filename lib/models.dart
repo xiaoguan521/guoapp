@@ -62,7 +62,6 @@ class SourceSite {
     SourceSite('heguo', '河果', '河马剧场 · 网页接口'),
     SourceSite('xingguo', '星果', '星星短剧 · 连载接口'),
     SourceSite('huaguo', '花果', '花生短剧 · 网页目录'),
-    SourceSite('niuguo', '牛果', '牛牛短剧 · 分类接口'),
     SourceSite('wuguo', '伍果', '五五短剧 · 网页目录'),
     SourceSite('chaoguo', '超果', '超短剧 · AI 成人短剧', adult: true),
     SourceSite('miguo', '米果', '大米星球 · 网页目录'),
@@ -79,7 +78,6 @@ class SourceSite {
     SourceSite('liguo', '荔果', '日日撸 · 网页目录', adult: true),
     SourceSite('juguo', '橘果', '海角乱伦 · 网页目录', adult: true),
     SourceSite('zaoguo', '枣果', '银河视频 · 网页目录', adult: true),
-    SourceSite('ningguo', '柠果', '愛豆AV · 网页目录', adult: true),
     SourceSite('mangguo', '芒果', '真实人妻 · 网页目录', adult: true),
   ];
   static const knownValues = [

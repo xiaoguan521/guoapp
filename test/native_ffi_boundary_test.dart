@@ -231,7 +231,6 @@ void main() {
       'liguo': '荔果',
       'juguo': '橘果',
       'zaoguo': '枣果',
-      'ningguo': '柠果',
       'mangguo': '芒果',
     };
     // 可用 FFI_SOURCES=逗号分隔的来源 id 缩小范围，便于单独复测。
@@ -348,7 +347,6 @@ void main() {
       'liguo': '荔果',
       'juguo': '橘果',
       'zaoguo': '枣果',
-      'ningguo': '柠果',
       'mangguo': '芒果',
     };
     for (final entry in sources.entries) {
