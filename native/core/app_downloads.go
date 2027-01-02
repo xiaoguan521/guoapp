@@ -98,8 +98,12 @@ func newNativeDownloads(engine *nativeEngine) *nativeDownloads {
 	settings := engine.resourceSettings()
 	manager.concurrency, manager.bySource = settings.DownloadConcurrency, settings.DownloadBySource
 	manager.resolve = func(ctx context.Context, job nativeDownloadJob) (providerMedia, error) {
-		return engine.downloader.resolveProviderMedia(ctx, Task{
+		media, err := engine.downloader.resolveProviderMedia(ctx, Task{
 			DramaID: job.Drama.ID, DramaTitle: job.Drama.Title, Chapter: job.Chapter, Index: job.Index})
+		if err == nil && media.Transcode {
+			return providerMedia{}, errors.New("该集只有 VVC（H.266）线路，暂不支持下载，请在线播放")
+		}
+		return media, err
 	}
 	manager.loadErr = manager.load()
 	return manager

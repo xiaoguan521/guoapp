@@ -267,7 +267,12 @@ class _PlayerScreenState extends State<PlayerScreen>
     _autoAdvance = preferences.autoAdvance;
     _danmakuEnabled = preferences.danmaku;
     _preloadEnabled = preferences.preload;
-    _loader = PlaybackLoader(widget.repository);
+    _loader = PlaybackLoader(widget.repository)
+      ..onStage = (stage) {
+        if (mounted && _loading) {
+          setState(() => _loadingMessage = stage);
+        }
+      };
     _preloader = PlaybackPreloader(widget.repository);
     _danmaku = DanmakuController(widget.repository)
       ..setEnabled(_danmakuEnabled);
