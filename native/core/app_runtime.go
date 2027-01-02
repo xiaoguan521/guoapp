@@ -24,8 +24,6 @@ type Config struct {
 	InsecureTLS      bool
 	HuangguoAIURL    string
 	HuangguoVideoURL string
-	HuangdouURL      string
-	HuangdouDeviceID string
 	HongguoURL       string
 	HuangjuURL       string
 	HuangjuAPIURL    string
@@ -42,34 +40,32 @@ type Config struct {
 }
 
 type Downloader struct {
-	rankings               rankingCache
-	cfg                    Config
-	client                 *http.Client
-	huangdouDetails        map[string]huangdouDetailEntry
-	huangdouDetailPending  map[string]*huangdouDetailCall
-	providerMu             sync.Mutex
-	providerHosts          map[string]string
-	huangguoAIRoutes       []string
-	huangguoAIRouteChecked bool
+	rankings                rankingCache
+	cfg                     Config
+	client                  *http.Client
+	providerMu              sync.Mutex
+	providerHosts           map[string]string
+	huangguoAIRoutes        []string
+	huangguoAIRouteChecked  bool
 	discoveredProviderHosts map[string][]string
 	huangguoAIDiscoveredAt  time.Time
-	limiter                *requestLimiter
-	proxyRouter            *proxyRouter
-	hongguoOnce            sync.Once
-	hongguo                *hongguoAppClient
-	huangjuOnce            sync.Once
-	huangju                *huangjuAPIClient
-	yeguoOnce              sync.Once
-	yeguo                  *yeguoAPIClient
-	dsdCatalog             dsdCatalogState
-	diagnostics            *diagnosticLog
-	apiMu                  sync.Mutex
-	apiBase                string
-	apiFailures            map[string]time.Time
-	legacyOnce             sync.Once
-	legacy                 *legacyAPIClient
-	previewMu              sync.Mutex
-	previewSessions        map[string]*huangguoPreviewSession
+	limiter                 *requestLimiter
+	proxyRouter             *proxyRouter
+	hongguoOnce             sync.Once
+	hongguo                 *hongguoAppClient
+	huangjuOnce             sync.Once
+	huangju                 *huangjuAPIClient
+	yeguoOnce               sync.Once
+	yeguo                   *yeguoAPIClient
+	dsdCatalog              dsdCatalogState
+	diagnostics             *diagnosticLog
+	apiMu                   sync.Mutex
+	apiBase                 string
+	apiFailures             map[string]time.Time
+	legacyOnce              sync.Once
+	legacy                  *legacyAPIClient
+	previewMu               sync.Mutex
+	previewSessions         map[string]*huangguoPreviewSession
 }
 
 func defaultConfig() Config { return Config{MaxPagesPerSort: 50, PageSize: 30, Retries: 2} }
@@ -147,6 +143,7 @@ type nativePlan struct {
 	Session         string            `json:"session,omitempty"`
 	RouteIndex      int               `json:"routeIndex"`
 	RouteCount      int               `json:"routeCount"`
+	Transcode       bool              `json:"transcode,omitempty"`
 }
 
 type nativeEngine struct {
@@ -702,19 +699,6 @@ func (engine *nativeEngine) nativeCatalog(ctx context.Context, input nativeInput
 			items, totalPages, err = d.fetchHongguoCategoryPage(ctx, "real-drama?page="+strconv.Itoa(page), "真人剧")
 			result.HasMore = page < totalPages
 		}
-	case sourceHuangdou:
-		client := newHuangdouAPIClient(d)
-		var decoded any
-		err = client.call(ctx, "/drama/list", map[string]any{"page": strconv.Itoa(page), "page_size": "30"}, &decoded)
-		if err == nil {
-			rows := huangdouList(decoded)
-			for _, row := range rows {
-				if drama := huangdouDramaFromMap(row); drama.ID != "" {
-					items = append(items, drama)
-				}
-			}
-			result.HasMore = len(rows) >= 30
-		}
 	case sourceHuangguoAI:
 		items, result.HasMore, err = d.fetchHuangguoAICatalogPage(ctx, page, category)
 	case sourceHuangju:
@@ -806,14 +790,6 @@ func (engine *nativeEngine) nativeDetail(ctx context.Context, drama nativeDrama)
 	if source == sourceHongguo {
 		raw := engine.downloader.hongguoCachedDrama(Drama{ID: drama.ID, Title: drama.Title, Source: source})
 		drama = mergeNativeDrama(drama, nativeNormalize(raw))
-	}
-	if source == sourceHuangdou {
-		if row, err := engine.downloader.huangdouDetail(ctx, sourceID); err == nil {
-			fresh := nativeNormalize(huangdouDramaFromMap(row))
-			if fresh.ID == drama.ID {
-				drama = mergeNativeDrama(drama, fresh)
-			}
-		}
 	}
 	drama.Source, drama.SourceID, drama.Episodes = source, sourceID, len(chapters)
 	if source == sourceHuangju || source == sourceYeguo {

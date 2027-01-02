@@ -90,18 +90,6 @@ func nativeCoverReferer(downloader *Downloader, source, address string) string {
 			return downloader.providerBaseURL(sourceHuangguoAI) + "/"
 		}
 	}
-	if source == sourceHuangdou {
-		if parsed, err := url.Parse(address); err == nil && huangdouKnownHost(parsed.Scheme+"://"+parsed.Host) {
-			return parsed.Scheme + "://" + parsed.Host + "/home"
-		}
-		downloader.providerMu.Lock()
-		host := downloader.providerHosts[source]
-		downloader.providerMu.Unlock()
-		if host == "" {
-			host = downloader.providerBaseURL(source)
-		}
-		return host + "/home"
-	}
 	return downloader.providerBaseURL(source) + "/"
 }
 

@@ -29,7 +29,6 @@ import 'lan_screen.dart';
 import 'models.dart';
 import 'remote_widgets.dart';
 import 'widgets.dart';
-import 'vip_icon.dart';
 import 'settings_screen.dart';
 import 'profiles_screen.dart';
 import 'search_input.dart';
@@ -1103,16 +1102,11 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  bool get _supportsVipFilter =>
-      _group.sources.any((source) => source.id == 'huangdou');
-  bool get _hideVip => _supportsVipFilter && widget.store.hideVip;
-
   List<Drama> get _visible => _viewCache.select(
     _items,
     query: _search.text.trim().toLowerCase(),
     category: _category,
     onlineSearch: _onlineSearch,
-    hideVip: _hideVip,
     allowedSources: widget.store.sources.map((source) => source.id).toSet(),
     profileEpoch: widget.store.profileEpoch,
     view: widget.store.catalogView,
@@ -1671,20 +1665,7 @@ class _HomeScreenState extends State<HomeScreen> {
               : null,
           onCategory: _changeCategory,
           onRetry: () => _loadCategories(force: true),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (_supportsVipFilter)
-                IconButton(
-                  tooltip: widget.store.hideVip ? 'VIP：隐藏' : 'VIP：显示',
-                  onPressed: () => saveUserChange(
-                    context,
-                    () => widget.store.setHideVip(!widget.store.hideVip),
-                  ),
-                  icon: VipIcon(hidden: widget.store.hideVip),
-                ),
-            ],
-          ),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: []),
         ),
         if (_showRecommendations)
           Expanded(
@@ -1735,9 +1716,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   : items.isEmpty
                   ? StatusPanel(
                       title: '没有找到匹配的短剧',
-                      message: _hideVip
-                          ? '可以换个搜索词，或显示 VIP 内容。'
-                          : widget.store.sources.length > 1
+                      message: widget.store.sources.length > 1
                           ? '可以换个搜索词或切换站源。'
                           : '可以换个搜索词，或刷新后重试。',
                       onRetry:

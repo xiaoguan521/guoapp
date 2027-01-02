@@ -82,7 +82,6 @@ class LanConnection {
 
 const lanLegacySources = {
   'hongguo',
-  'huangdou',
   'huangguo-video',
   'huangguoai',
   'cloudfront',

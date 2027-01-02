@@ -82,7 +82,6 @@ class SourceSite {
   ];
   static const knownValues = [
     hongguo,
-    SourceSite('huangdou', '豆果', '魔改短剧 · 网页目录', adult: true),
     SourceSite('huangju', '剧果', '红果黄剧 · AI 成人短剧', adult: true),
     SourceSite('yeguo', '野果', '野果短剧 · AI 成人短剧', adult: true),
     dsd,
@@ -93,7 +92,6 @@ class SourceSite {
   ];
   static const allValues = [
     hongguo,
-    SourceSite('huangdou', '豆果', '魔改短剧 · 网页目录', adult: true),
     SourceSite('huangju', '剧果', '红果黄剧 · AI 成人短剧', adult: true),
     SourceSite('yeguo', '野果', '野果短剧 · AI 成人短剧', adult: true),
     dsd,
@@ -195,9 +193,7 @@ class Drama {
     category: json['category'] as String? ?? '',
     vip: json['vip'] == true
         ? true
-        : json['vip'] == false &&
-              (json['source'] != 'huangdou' ||
-                  intValue(json['metadataSchema']) >= 1)
+        : json['vip'] == false
         ? false
         : null,
     heat: json['heat']?.toString() ?? '',
@@ -339,6 +335,7 @@ class PlaybackPlan {
     this.routeIndex = 0,
     this.routeCount = 1,
     this.local = false,
+    this.transcode = false,
   });
   final String url;
   final Map<String, String> headers;
@@ -352,6 +349,7 @@ class PlaybackPlan {
   final int routeIndex;
   final int routeCount;
   final bool local;
+  final bool transcode;
   bool get hasAlternative => session.isNotEmpty && routeIndex + 1 < routeCount;
   factory PlaybackPlan.fromJson(Map<String, dynamic> json) => PlaybackPlan(
     url: json['url'] as String? ?? '',
@@ -371,6 +369,19 @@ class PlaybackPlan {
     routeCount: intValue(json['routeCount']) > 0
         ? intValue(json['routeCount'])
         : 1,
+    transcode: json['transcode'] == true,
+  );
+
+  PlaybackPlan transcoded(String path) => PlaybackPlan(
+    url: path,
+    quality: quality,
+    qualities: qualities,
+    session: session,
+    danmakuId: danmakuId,
+    expiresAt: expiresAt,
+    routeIndex: routeIndex,
+    routeCount: routeCount,
+    local: true,
   );
 }
 
