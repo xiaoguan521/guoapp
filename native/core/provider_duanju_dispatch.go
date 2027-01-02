@@ -25,8 +25,6 @@ func (d *Downloader) fetchDuanjuCategories(ctx context.Context, source string) (
 		return categories, nil
 	}
 	switch source {
-	case sourceYaguo:
-		return d.fetchYaguoCategories(ctx)
 	case sourceMaoguo:
 		return d.fetchMaoguoCategories(ctx)
 	}
@@ -73,8 +71,6 @@ func (d *Downloader) fetchDuanjuCatalogPage(ctx context.Context, source string, 
 		return d.fetchMaccmsCatalogPage(ctx, source, page, category)
 	}
 	switch source {
-	case sourceYaguo:
-		return d.fetchYaguoCatalogPage(ctx, page, category)
 	case sourceMaoguo:
 		return d.fetchMaoguoCatalogPage(ctx, page, category)
 	case sourceFanguo:
@@ -85,8 +81,6 @@ func (d *Downloader) fetchDuanjuCatalogPage(ctx context.Context, source string, 
 		return d.fetchHeguoCatalogPage(ctx, page, category)
 	case sourceXingguo:
 		return d.fetchXingguoCatalogPage(ctx, page, category)
-	case sourceHuaguo, sourceWuguo:
-		return d.fetchMaccmsCatalogPage(ctx, source, page, category)
 	case sourceChaoguo:
 		return d.fetchChaoguoCatalogPage(ctx, page, category)
 	}
@@ -99,8 +93,6 @@ func (d *Downloader) fetchDuanjuDetail(ctx context.Context, source, sourceID str
 		return d.fetchMaccmsDetail(ctx, source, sourceID)
 	}
 	switch source {
-	case sourceYaguo:
-		return d.fetchYaguoDetail(ctx, sourceID)
 	case sourceMaoguo:
 		return d.fetchMaoguoDetail(ctx, sourceID)
 	case sourceFanguo:
@@ -111,8 +103,6 @@ func (d *Downloader) fetchDuanjuDetail(ctx context.Context, source, sourceID str
 		return d.fetchHeguoDetail(ctx, sourceID)
 	case sourceXingguo:
 		return d.fetchXingguoDetail(ctx, sourceID)
-	case sourceHuaguo, sourceWuguo:
-		return d.fetchMaccmsDetail(ctx, source, sourceID)
 	case sourceChaoguo:
 		return d.fetchChaoguoDetail(ctx, sourceID)
 	}
@@ -125,8 +115,6 @@ func (d *Downloader) searchDuanju(ctx context.Context, source, query string) ([]
 		return d.searchMaccms(ctx, source, query)
 	}
 	switch source {
-	case sourceYaguo:
-		return d.searchYaguo(ctx, query)
 	case sourceMaoguo:
 		return d.searchMaoguo(ctx, query)
 	case sourceFanguo:
@@ -137,8 +125,6 @@ func (d *Downloader) searchDuanju(ctx context.Context, source, query string) ([]
 		return d.searchHeguo(ctx, query)
 	case sourceXingguo:
 		return d.searchXingguo(ctx, query)
-	case sourceHuaguo, sourceWuguo:
-		return d.searchMaccms(ctx, source, query)
 	case sourceChaoguo:
 		items, _, err := d.searchChaoguoPage(ctx, query, 1)
 		return items, err

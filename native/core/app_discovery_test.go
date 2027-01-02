@@ -137,12 +137,12 @@ func TestNativeCoverMetadataRejectsOtherDramaAndKeepsCurrentHost(t *testing.T) {
 }
 
 func TestMergeNativeDramaPinsCachedCover(t *testing.T) {
-	cached := nativeDrama{ID: "wuguo:100", Source: sourceWuguo, Cover: "https://pic.example.cn/cached.jpg"}
-	fresh := nativeDrama{ID: "wuguo:100", Source: sourceWuguo, Cover: "https://pic.example.cn/recommendation.jpg"}
+	cached := nativeDrama{ID: "miguo:100", Source: sourceMiguo, Cover: "https://pic.example.cn/cached.jpg"}
+	fresh := nativeDrama{ID: "miguo:100", Source: sourceMiguo, Cover: "https://pic.example.cn/recommendation.jpg"}
+	empty := nativeDrama{ID: "miguo:100", Source: sourceMiguo}
 	if merged := mergeNativeDrama(cached, fresh); merged.Cover != cached.Cover {
 		t.Fatalf("cached cover was replaced by fresh metadata: %q", merged.Cover)
 	}
-	empty := nativeDrama{ID: "wuguo:100", Source: sourceWuguo}
 	if merged := mergeNativeDrama(empty, fresh); merged.Cover != fresh.Cover {
 		t.Fatalf("missing cover was not filled from fresh metadata: %q", merged.Cover)
 	}

@@ -1,68 +1,58 @@
 package core
 
 import (
+	"context"
 	"net/url"
 	"regexp"
+	"sort"
+	"strconv"
 	"strings"
+	"sync"
+	"time"
 )
 
 const (
-	sourceYaguo     = "yaguo"
-	sourceMaoguo    = "maoguo"
-	sourceFanguo    = "fanguo"
-	sourceGuanguo   = "guanguo"
-	sourceHeguo     = "heguo"
-	sourceXingguo   = "xingguo"
-	sourceHuaguo    = "huaguo"
-	sourceWuguo     = "wuguo"
-	sourceChaoguo   = "chaoguo"
-	sourceMiguo     = "miguo"
-	sourceShuangguo = "shuangguo"
-	sourceYanguo    = "yanguo"
-	sourceTaoguo    = "taoguo"
-	sourceYouguo    = "youguo"
-	sourceLiuguo    = "liuguo"
-	sourceMeiguo    = "meiguo"
-	sourceChengguo  = "chengguo"
-	sourceXiaoguo   = "xiaoguo"
-	sourceYingguo   = "yingguo"
-	sourceLuguo     = "luguo"
-	sourceLiguo     = "liguo"
-	sourceJuguo     = "juguo"
-	sourceZaoguo    = "zaoguo"
-	sourceMangguo   = "mangguo"
+	sourceMaoguo  = "maoguo"
+	sourceFanguo  = "fanguo"
+	sourceGuanguo = "guanguo"
+	sourceHeguo   = "heguo"
+	sourceXingguo = "xingguo"
+	sourceChaoguo = "chaoguo"
+	sourceMiguo   = "miguo"
+	sourceYanguo  = "yanguo"
+	sourceTaoguo  = "taoguo"
+	sourceLiuguo  = "liuguo"
+	sourceMeiguo  = "meiguo"
+	sourceXiaoguo = "xiaoguo"
+	sourceYingguo = "yingguo"
+	sourceLuguo   = "luguo"
+	sourceLiguo   = "liguo"
+	sourceZaoguo  = "zaoguo"
+	sourceMangguo = "mangguo"
 
 	duanjuMaxBodyBytes = 8 * 1024 * 1024
 	duanjuUserAgent    = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
 
 var (
-	yaguoBaseURL     = "https://app.whjzjx.cn"
-	yaguoLoginURL    = "https://u.shytkjgs.com/user/v1/account/login"
-	maoguoBaseURL    = "https://api-store.qmplaylet.com"
-	maoguoReadURL    = "https://api-read.qmplaylet.com"
-	fanguoBaseURL    = "https://xifan-api-cn.youlishipin.com"
-	guanguoBaseURL   = "https://api.drama.9ddm.com"
-	heguoBaseURL     = "https://www.kuaikaw.cn"
-	xingguoBaseURL   = "http://read.api.duodutek.com"
-	huaguoBaseURL    = "https://www.zywest263.com"
-	wuguoBaseURL     = "https://www.duanju55.com"
-	chaoguoBaseURL   = "https://www.shanekids.com"
-	miguoBaseURL     = "https://dmxq51.com"
-	shuangguoBaseURL = "https://www.duanju2.com"
-	yanguoBaseURL    = "https://xqxq1.cc"
-	taoguoBaseURL    = "https://lujj31.buzz"
-	youguoBaseURL    = "https://youavhub.com"
-	liuguoBaseURL    = "https://www.llsp.me"
-	meiguoBaseURL    = "https://shiresm.lol"
-	chengguoBaseURL  = "http://a.qingyiduz.xyz"
-	xiaoguoBaseURL   = "https://yese.co"
-	yingguoBaseURL   = "https://missav02.xyz"
-	luguoBaseURL     = "https://luyitian.com"
-	liguoBaseURL     = "https://ririlu.cc"
-	juguoBaseURL     = "https://4tw3gy653a.bulunhufait.buzz"
-	zaoguoBaseURL    = "https://www.yhsp5.yachts/cn/home/web"
-	mangguoBaseURL   = "https://zsrqab03.zsrenqi.xyz"
+	maoguoBaseURL  = "https://api-store.qmplaylet.com"
+	maoguoReadURL  = "https://api-read.qmplaylet.com"
+	fanguoBaseURL  = "https://xifan-api-cn.youlishipin.com"
+	guanguoBaseURL = "https://api.drama.9ddm.com"
+	heguoBaseURL   = "https://www.kuaikaw.cn"
+	xingguoBaseURL = "http://read.api.duodutek.com"
+	chaoguoBaseURL = "https://www.shanekids.com"
+	miguoBaseURL   = "https://dmxq51.com"
+	yanguoBaseURL  = "https://xqxq1.cc"
+	taoguoBaseURL  = "https://lujj31.buzz"
+	liuguoBaseURL  = "https://www.llsp.me"
+	meiguoBaseURL  = "https://shiresm.lol"
+	xiaoguoBaseURL = "https://yese.co"
+	yingguoBaseURL = "https://missav02.xyz"
+	luguoBaseURL   = "https://luyitian.com"
+	liguoBaseURL   = "https://ririlu.cc"
+	zaoguoBaseURL  = "https://www.yhsp5.yachts/cn/home/web"
+	mangguoBaseURL = "https://zsrqab03.zsrenqi.xyz"
 )
 
 type duanjuSourceSpec struct {
@@ -83,29 +73,22 @@ type duanjuSourceSpec struct {
 }
 
 var duanjuProviderCatalog = []duanjuSourceSpec{
-	{ID: sourceYaguo, Name: "芽果", Base: yaguoBaseURL, Kind: "api", Searcher: true, Paged: true, BrowseAll: true},
 	{ID: sourceMaoguo, Name: "猫果", Base: maoguoBaseURL, Kind: "api", Searcher: true, Paged: true},
 	{ID: sourceFanguo, Name: "饭果", Base: fanguoBaseURL, Kind: "api", Searcher: true, Paged: true},
 	{ID: sourceGuanguo, Name: "观果", Base: guanguoBaseURL, Kind: "api", Agent: "okhttp/5.1.0", Searcher: true, Paged: true},
 	{ID: sourceHeguo, Name: "河果", Base: heguoBaseURL, Kind: "next", Searcher: true, Paged: true},
 	{ID: sourceXingguo, Name: "星果", Base: xingguoBaseURL, Kind: "api", Searcher: true, Paged: true},
-	{ID: sourceHuaguo, Name: "花果", Base: huaguoBaseURL, Kind: "maccms", Searcher: true, Paged: true},
-	{ID: sourceWuguo, Name: "伍果", Base: wuguoBaseURL, Kind: "maccms", Searcher: true, Paged: true},
 	{ID: sourceChaoguo, Name: "超果", Base: chaoguoBaseURL, Kind: "web", Searcher: true, Paged: true},
 	{ID: sourceMiguo, Name: "米果", Base: miguoBaseURL, Kind: "maccms", Searcher: true},
-	{ID: sourceShuangguo, Name: "爽果", Base: shuangguoBaseURL, Kind: "maccms", Searcher: true, Paged: true},
 	{ID: sourceYanguo, Name: "艳果", Base: yanguoBaseURL, Kind: "maccms", Searcher: true, Paged: true},
 	{ID: sourceTaoguo, Name: "桃果", Base: taoguoBaseURL, Kind: "maccms", Searcher: true, Paged: true},
-	{ID: sourceYouguo, Name: "柚果", Base: youguoBaseURL, Kind: "maccms", Searcher: true, Paged: true, Single: true},
 	{ID: sourceLiuguo, Name: "榴果", Base: liuguoBaseURL, Kind: "maccms", Searcher: true, Paged: true, Single: true},
 	{ID: sourceMeiguo, Name: "美果", Base: meiguoBaseURL, Kind: "maccms", Searcher: true, Paged: true, Single: true, Suggest: true},
-	{ID: sourceChengguo, Name: "城果", Base: chengguoBaseURL, Kind: "maccms", Searcher: true, Paged: true, Single: true, Suggest: true},
 	{ID: sourceXiaoguo, Name: "宵果", Base: xiaoguoBaseURL, Kind: "maccms", Searcher: true, Paged: true, Suggest: true},
 	// 以下两站共用同一套 maccms 后端与模板族，列表页直接给出播放页，站内无分页。
 	{ID: sourceYingguo, Name: "樱果", Base: yingguoBaseURL, Kind: "maccms", Searcher: true, Single: true},
 	{ID: sourceLuguo, Name: "露果", Base: luguoBaseURL, Kind: "maccms", Searcher: true, Single: true},
 	{ID: sourceLiguo, Name: "荔果", Base: liguoBaseURL, Kind: "maccms", Searcher: true, Single: true},
-	{ID: sourceJuguo, Name: "橘果", Base: juguoBaseURL, Kind: "maccms", Searcher: true, Single: true},
 	{ID: sourceZaoguo, Name: "枣果", Base: zaoguoBaseURL, Kind: "maccms", Searcher: true, Single: true},
 	{ID: sourceMangguo, Name: "芒果", Base: mangguoBaseURL, Kind: "maccms", Searcher: true, Single: true},
 }
@@ -129,32 +112,23 @@ const (
 )
 
 var duanjuSourceAliases = map[string]string{
-	"yaguo": "yaguo", "xingya": sourceYaguo, "星芽": sourceYaguo, "app.whjzjx.cn": sourceYaguo,
 	"maoguo": "maoguo", "qimao": sourceMaoguo, "七猫": sourceMaoguo, "api-store.qmplaylet.com": sourceMaoguo,
 	"fanguo": "fanguo", "xifan": sourceFanguo, "西饭": sourceFanguo, "xifan-api-cn.youlishipin.com": sourceFanguo,
 	"guanguo": "guanguo", "weiguan": sourceGuanguo, "围观": sourceGuanguo, "api.drama.9ddm.com": sourceGuanguo,
 	"heguo": "heguo", "hema": sourceHeguo, "河马": sourceHeguo, "www.kuaikaw.cn": sourceHeguo, "kuaikaw.cn": sourceHeguo,
 	"xingguo": "xingguo", "xingxing": sourceXingguo, "星星": sourceXingguo, "read.api.duodutek.com": sourceXingguo,
-	"huaguo": "huaguo", "huasheng": sourceHuaguo, "花生": sourceHuaguo, "www.zywest263.com": sourceHuaguo,
-	"wuguo": "wuguo", "wuwu": sourceWuguo, "五五": sourceWuguo, "www.duanju55.com": sourceWuguo,
 	"chaoguo": "chaoguo", "chaoduanju": sourceChaoguo, "超短剧": sourceChaoguo, "超果": sourceChaoguo,
 	"shanekids": sourceChaoguo, "www.shanekids.com": sourceChaoguo, "shanekids.com": sourceChaoguo,
 	"miguo": "miguo", "dami": sourceMiguo, "大米": sourceMiguo, "大米星球": sourceMiguo,
 	"dmxq40.com": sourceMiguo, "www.dmxq40.com": sourceMiguo,
-	"shuangguo": "shuangguo", "duanju2": sourceShuangguo, "短剧网": sourceShuangguo,
-	"短剧网站小生": sourceShuangguo, "duanju2.com": sourceShuangguo, "www.duanju2.com": sourceShuangguo,
 	"yanguo": "yanguo", "艳果": sourceYanguo, "av星球": sourceYanguo, "AV星球": sourceYanguo,
 	"xqxq1.cc": sourceYanguo, "www.xqxq1.cc": sourceYanguo,
 	"taoguo": "taoguo", "桃果": sourceTaoguo, "撸鸡鸡": sourceTaoguo,
 	"lujj31.buzz": sourceTaoguo, "www.lujj31.buzz": sourceTaoguo,
-	"youguo": "youguo", "柚果": sourceYouguo, "youavhub": sourceYouguo,
-	"youavhub.com": sourceYouguo, "www.youavhub.com": sourceYouguo,
 	"liuguo": "liuguo", "榴果": sourceLiuguo, "榴莲视频": sourceLiuguo,
 	"llsp.me": sourceLiuguo, "www.llsp.me": sourceLiuguo,
 	"meiguo": "meiguo", "美果": sourceMeiguo, "唯美精品": sourceMeiguo,
 	"shiresm.lol": sourceMeiguo, "www.shiresm.lol": sourceMeiguo,
-	"chengguo": "chengguo", "城果": sourceChengguo, "不夜城": sourceChengguo,
-	"qingyiduz.xyz": sourceChengguo, "a.qingyiduz.xyz": sourceChengguo,
 	"xiaoguo": "xiaoguo", "宵果": sourceXiaoguo, "夜色": sourceXiaoguo,
 	"yese.co": sourceXiaoguo, "www.yese.co": sourceXiaoguo,
 	"yingguo": "yingguo", "樱果": sourceYingguo, "missav": sourceYingguo,
@@ -163,9 +137,7 @@ var duanjuSourceAliases = map[string]string{
 	"luyitian.com": sourceLuguo, "www.luyitian.com": sourceLuguo,
 	"liguo": "liguo", "荔果": sourceLiguo, "日日撸": sourceLiguo,
 	"ririlu.cc": sourceLiguo, "www.ririlu.cc": sourceLiguo,
-	"juguo": "juguo", "橘果": sourceJuguo, "海角乱伦": sourceJuguo,
-	"bulunhufait.buzz": sourceJuguo,
-	"zaoguo":           "zaoguo", "枣果": sourceZaoguo, "银河视频": sourceZaoguo,
+	"zaoguo": "zaoguo", "枣果": sourceZaoguo, "银河视频": sourceZaoguo,
 	"yhsp5.yachts": sourceZaoguo, "www.yhsp5.yachts": sourceZaoguo,
 	"yhsp9.homes": sourceZaoguo, "www.yhsp9.homes": sourceZaoguo,
 	"mangguo": "mangguo", "芒果": sourceMangguo, "真实人妻": sourceMangguo,
@@ -254,8 +226,6 @@ func (d *Downloader) rememberDuanjuBase(source, base string) {
 func duanjuSourceForHost(host string) string {
 	host = strings.ToLower(strings.TrimSpace(host))
 	switch {
-	case host == "app.whjzjx.cn" || host == "u.shytkjgs.com":
-		return sourceYaguo
 	case host == "api-store.qmplaylet.com" || host == "api-read.qmplaylet.com":
 		return sourceMaoguo
 	case host == "xifan-api-cn.youlishipin.com":
@@ -266,28 +236,18 @@ func duanjuSourceForHost(host string) string {
 		return sourceHeguo
 	case host == "read.api.duodutek.com":
 		return sourceXingguo
-	case host == "www.zywest263.com" || host == "zywest263.com":
-		return sourceHuaguo
-	case host == "www.duanju55.com" || host == "duanju55.com":
-		return sourceWuguo
 	case host == "www.shanekids.com" || host == "shanekids.com":
 		return sourceChaoguo
 	case host == "dmxq51.com" || host == "www.dmxq51.com" || host == "dmxq22.com" || host == "www.dmxq22.com" || host == "dmxq40.com" || host == "www.dmxq40.com":
 		return sourceMiguo
-	case host == "www.duanju2.com" || host == "duanju2.com":
-		return sourceShuangguo
 	case host == "xqxq1.cc" || host == "www.xqxq1.cc":
 		return sourceYanguo
 	case host == "lujj31.buzz" || host == "www.lujj31.buzz":
 		return sourceTaoguo
-	case host == "youavhub.com" || host == "www.youavhub.com":
-		return sourceYouguo
 	case host == "llsp.me" || host == "www.llsp.me":
 		return sourceLiuguo
 	case host == "shiresm.lol" || host == "www.shiresm.lol":
 		return sourceMeiguo
-	case host == "qingyiduz.xyz" || host == "a.qingyiduz.xyz":
-		return sourceChengguo
 	case host == "yese.co" || host == "www.yese.co":
 		return sourceXiaoguo
 	case host == "missav02.xyz" || host == "www.missav02.xyz":
@@ -296,8 +256,6 @@ func duanjuSourceForHost(host string) string {
 		return sourceLuguo
 	case host == "ririlu.cc" || host == "www.ririlu.cc":
 		return sourceLiguo
-	case host == "bulunhufait.buzz" || host == "4tw3gy653a.bulunhufait.buzz":
-		return sourceJuguo
 	case host == "yhsp5.yachts" || host == "www.yhsp5.yachts":
 		return sourceZaoguo
 	case host == "yhsp9.homes" || host == "www.yhsp9.homes":
@@ -324,7 +282,7 @@ func validDuanjuCategory(source, category string) bool {
 			return true
 		}
 		return webProviderNumericID.MatchString(strings.SplitN(category, "-", 2)[0])
-	case sourceHeguo, sourceYaguo:
+	case sourceHeguo:
 		return webProviderNumericID.MatchString(strings.SplitN(category, "-", 2)[0])
 	case sourceFanguo, sourceGuanguo:
 		return true
@@ -354,10 +312,6 @@ type duanjuCategory struct {
 }
 
 var duanjuStaticCategories = map[string][]duanjuCategory{
-	sourceYaguo: {
-		{ID: "1", Name: "剧场"},
-		{ID: "9", Name: "榜单"},
-	},
 	sourceMaoguo: {
 		{ID: "0", Name: "推荐"},
 	},
@@ -418,12 +372,6 @@ var duanjuStaticCategories = map[string][]duanjuCategory{
 		{ID: "1147", Name: "总裁"},
 		{ID: "943", Name: "职场商战"},
 	},
-	sourceChengguo: {
-		{ID: "1", Name: "日韩电影"},
-		{ID: "2", Name: "欧美视频"},
-		{ID: "3", Name: "国产高清"},
-		{ID: "4", Name: "动漫精品"},
-	},
 	// 该站的分类参数被服务端忽略，任何分类都返回同一批内容，因此只保留站方自己声明的分类。
 	sourceXiaoguo: {
 		{ID: "1", Name: "亚洲情色"},
@@ -456,20 +404,6 @@ var duanjuStaticCategories = map[string][]duanjuCategory{
 		{ID: "22", Name: "日本无码"},
 		{ID: "23", Name: "欧美"},
 		{ID: "24", Name: "动漫"},
-	},
-	sourceJuguo: {
-		{ID: "66", Name: "中文字幕"},
-		{ID: "19", Name: "日韩无码"},
-		{ID: "9", Name: "日韩主播"},
-		{ID: "143", Name: "强奸乱伦"},
-		{ID: "636", Name: "家庭乱伦"},
-		{ID: "38", Name: "大秀视频"},
-		{ID: "357", Name: "制服诱惑"},
-		{ID: "52", Name: "欧美"},
-		{ID: "418", Name: "日本动漫"},
-		{ID: "600", Name: "极品资源"},
-		{ID: "424", Name: "麻豆视频"},
-		{ID: "427", Name: "蜜桃传媒"},
 	},
 	sourceZaoguo: {
 		{ID: "21", Name: "女神学生"},
@@ -546,30 +480,6 @@ var duanjuStaticCategories = map[string][]duanjuCategory{
 		{ID: "39", Name: "第一视角"},
 		{ID: "40", Name: "女优大全"},
 	},
-	sourceYouguo: {
-		{ID: "1", Name: "全部"},
-		{ID: "20", Name: "巨乳"},
-		{ID: "21", Name: "熟女人妻"},
-		{ID: "22", Name: "日本AV"},
-		{ID: "23", Name: "中文字幕"},
-		{ID: "24", Name: "少女蘿莉"},
-		{ID: "25", Name: "抖陰短片"},
-		{ID: "26", Name: "翹臀美尻"},
-		{ID: "27", Name: "高潮潮吹"},
-		{ID: "28", Name: "歐美無碼"},
-		{ID: "29", Name: "亂倫、誘惑"},
-		{ID: "30", Name: "國產素人自拍"},
-		{ID: "32", Name: "同性戀"},
-		{ID: "33", Name: "AV女優無碼"},
-		{ID: "34", Name: "制服誘惑"},
-		{ID: "37", Name: "麻豆"},
-		{ID: "38", Name: "SM調教"},
-		{ID: "39", Name: "激情口交"},
-		{ID: "40", Name: "野外性愛"},
-		{ID: "41", Name: "多P群交"},
-		{ID: "43", Name: "18+成人激情電影"},
-		{ID: "45", Name: "AI換臉"},
-	},
 	sourceTaoguo: {
 		{ID: "1", Name: "国产精品"},
 		{ID: "2", Name: "亚洲综合"},
@@ -622,16 +532,6 @@ var duanjuStaticCategories = map[string][]duanjuCategory{
 		{ID: "71", Name: "异域"},
 		{ID: "72", Name: "AI短剧"},
 	},
-	sourceShuangguo: {
-		{ID: "all", Name: "全部"},
-		{ID: "反转爽文", Name: "反转爽文"},
-		{ID: "古装仙侠", Name: "古装仙侠"},
-		{ID: "女频恋爱", Name: "女频恋爱"},
-		{ID: "年代穿越", Name: "年代穿越"},
-		{ID: "现代言情", Name: "现代言情"},
-		{ID: "现代都市", Name: "现代都市"},
-		{ID: "短剧", Name: "短剧"},
-	},
 	sourceMiguo: {
 		{ID: "36", Name: "短剧"},
 		{ID: "netflix", Name: "Netflix"},
@@ -639,19 +539,6 @@ var duanjuStaticCategories = map[string][]duanjuCategory{
 		{ID: "20", Name: "电影"},
 		{ID: "22", Name: "动漫"},
 		{ID: "23", Name: "综艺"},
-	},
-	sourceHuaguo: {
-		{ID: "27", Name: "短剧"},
-	},
-	sourceWuguo: {
-		{ID: "都市", Name: "都市"},
-		{ID: "逆袭", Name: "逆袭"},
-		{ID: "穿越", Name: "穿越"},
-		{ID: "女频", Name: "女频"},
-		{ID: "男频", Name: "男频"},
-		{ID: "现代都市", Name: "现代都市"},
-		{ID: "小人物", Name: "小人物"},
-		{ID: "AI漫", Name: "AI漫"},
 	},
 	sourceChaoguo: {
 		{ID: "class:mainstream", Name: "主流剧情"},
@@ -695,4 +582,57 @@ func duanjuAbsolute(base, reference string) string {
 		return ""
 	}
 	return origin.ResolveReference(address).String()
+}
+
+func sortDuanjuChapters(chapters []Chapter) {
+	sort.SliceStable(chapters, func(i, j int) bool {
+		left, _ := strconv.Atoi(chapters[i].EpisodeString(i + 1))
+		right, _ := strconv.Atoi(chapters[j].EpisodeString(j + 1))
+		return left < right
+	})
+}
+func (d *Downloader) duanjuCachedToken(source string, ttl time.Duration, fetch func(context.Context) (string, error)) (string, error) {
+	duanjuTokens.Lock()
+	entry, found := duanjuTokens.entries[source]
+	duanjuTokens.Unlock()
+	if found && entry.token != "" && time.Now().Before(entry.expiresAt) {
+		return entry.token, nil
+	}
+	token, err := fetch(context.Background())
+	if err != nil {
+		return "", err
+	}
+	duanjuTokens.Lock()
+	if duanjuTokens.entries == nil {
+		duanjuTokens.entries = map[string]duanjuTokenEntry{}
+	}
+	duanjuTokens.entries[source] = duanjuTokenEntry{token: token, expiresAt: time.Now().Add(ttl)}
+	duanjuTokens.Unlock()
+	return token, nil
+}
+
+func duanjuFindBool(node map[string]any, keys ...string) bool {
+	for _, key := range keys {
+		if value, found := node[key]; found {
+			switch typed := value.(type) {
+			case bool:
+				return typed
+			case string:
+				return typed == "true" || typed == "1"
+			case float64:
+				return typed != 0
+			}
+		}
+	}
+	return false
+}
+
+type duanjuTokenEntry struct {
+	token     string
+	expiresAt time.Time
+}
+
+var duanjuTokens struct {
+	sync.Mutex
+	entries map[string]duanjuTokenEntry
 }

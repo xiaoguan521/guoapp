@@ -298,22 +298,6 @@ func (d *Downloader) fetchMaccmsCatalogPage(ctx context.Context, source string, 
 	base := d.duanjuBaseURL(source)
 	address := ""
 	switch source {
-	case sourceHuaguo:
-		if page <= 1 && strings.TrimSpace(category) == "" {
-			address = base + "/"
-		} else {
-			class := strings.TrimSpace(category)
-			if class == "" {
-				class = "27"
-			}
-			address = fmt.Sprintf("%s/search.html?page=%d&searchtype=5&tid=%s&year=", base, page, url.QueryEscape(class))
-		}
-	case sourceWuguo:
-		class := strings.TrimSpace(category)
-		if class == "" {
-			class = duanjuStaticCategories[sourceWuguo][0].ID
-		}
-		address = fmt.Sprintf("%s/index.php/vod/search/class/%s/page/%d.html", base, url.PathEscape(class), page)
 	case sourceMiguo:
 		// 该站点分类页不分页：实测第 2、3 页与第 1 页返回同一批条目。
 		class := strings.TrimSpace(category)
@@ -325,7 +309,7 @@ func (d *Downloader) fetchMaccmsCatalogPage(ctx context.Context, source string, 
 		} else {
 			address = fmt.Sprintf("%s/vodtype/%s.html", base, url.PathEscape(class))
 		}
-	case sourceChengguo, sourceXiaoguo, sourceZaoguo, sourceMangguo:
+	case sourceXiaoguo, sourceZaoguo, sourceMangguo:
 		class := strings.TrimSpace(category)
 		if class == "" || class == "all" {
 			class = duanjuStaticCategories[source][0].ID
@@ -341,12 +325,6 @@ func (d *Downloader) fetchMaccmsCatalogPage(ctx context.Context, source string, 
 			class = duanjuStaticCategories[source][0].ID
 		}
 		address = fmt.Sprintf("%s/vodtype/%s/", base, url.PathEscape(class))
-	case sourceJuguo:
-		class := strings.TrimSpace(category)
-		if class == "" || class == "all" {
-			class = duanjuStaticCategories[source][0].ID
-		}
-		address = fmt.Sprintf("%s/index.php/vod/show/id/%s.html", base, url.PathEscape(class))
 	case sourceMeiguo:
 		class := strings.TrimSpace(category)
 		if class == "" || class == "all" {
@@ -367,12 +345,6 @@ func (d *Downloader) fetchMaccmsCatalogPage(ctx context.Context, source string, 
 		} else {
 			address = fmt.Sprintf("%s/vodtype/%s-%d.html", base, url.PathEscape(class), page)
 		}
-	case sourceYouguo:
-		class := strings.TrimSpace(category)
-		if class == "" || class == "all" {
-			class = duanjuStaticCategories[sourceYouguo][0].ID
-		}
-		address = fmt.Sprintf("%s/index.php/vod/show/id/%s/page/%d/", base, url.PathEscape(class), page)
 	case sourceTaoguo:
 		class := strings.TrimSpace(category)
 		if class == "" || class == "all" {
@@ -393,18 +365,6 @@ func (d *Downloader) fetchMaccmsCatalogPage(ctx context.Context, source string, 
 		} else {
 			address = fmt.Sprintf("%s/index.php/vod/type/id/%s/page/%d.html", base, url.PathEscape(class), page)
 		}
-	case sourceShuangguo:
-		// 分类地址形如 /show/26---题材--------.html；翻页把末尾的 ---.html
-		// 换成 {页码}---.html，实测第 1、2 页各 24 条且不重复。
-		class := strings.TrimSpace(category)
-		path := "/show/26-----------.html"
-		if class != "" && class != "all" {
-			path = fmt.Sprintf("/show/26---%s--------.html", url.PathEscape(class))
-		}
-		if page > 1 {
-			path = fmt.Sprintf("%s%d---.html", strings.TrimSuffix(path, "---.html"), page)
-		}
-		address = base + path
 	default:
 		return nil, false, errors.New("该站源没有网页目录")
 	}
@@ -525,28 +485,12 @@ func (d *Downloader) fetchMaccmsDetail(ctx context.Context, source, sourceID str
 
 func maccmsDetailCandidates(source, base, sourceID string) []string {
 	switch source {
-	case sourceWuguo:
-		return []string{
-			fmt.Sprintf("%s/index.php/vod/detail/id/%s.html", base, sourceID),
-			fmt.Sprintf("%s/dramaDetail/%s.html", base, sourceID),
-			fmt.Sprintf("%s/detail/%s.html", base, sourceID),
-		}
 	case sourceMiguo:
 		return []string{
 			fmt.Sprintf("%s/voddetail/%s.html", base, sourceID),
 			fmt.Sprintf("%s/detail/%s.html", base, sourceID),
 		}
-	case sourceShuangguo:
-		return []string{
-			fmt.Sprintf("%s/vod/%s.html", base, sourceID),
-			fmt.Sprintf("%s/detail/%s.html", base, sourceID),
-		}
-	case sourceChengguo:
-		// 该站没有详情模板（vod/detail.html 不存在），播放页即详情页。
-		return []string{
-			fmt.Sprintf("%s/index.php/vod/play/id/%s/sid/1/nid/1.html", base, sourceID),
-		}
-	case sourceYingguo, sourceLuguo, sourceLiguo, sourceJuguo:
+	case sourceYingguo, sourceLuguo, sourceLiguo:
 		// 列表页直接指向播放页，该站没有独立详情模板。
 		return []string{
 			fmt.Sprintf("%s/vodplay/%s-1-1/", base, sourceID),
@@ -575,11 +519,6 @@ func maccmsDetailCandidates(source, base, sourceID string) []string {
 		return []string{
 			fmt.Sprintf("%s/vodplay/%s-1-1.html", base, sourceID),
 		}
-	case sourceYouguo:
-		// 该站没有独立的详情路由，播放页同时充当详情页。
-		return []string{
-			fmt.Sprintf("%s/index.php/vod/play/id/%s/sid/1/nid/1/", base, sourceID),
-		}
 	case sourceTaoguo:
 		return []string{
 			fmt.Sprintf("%s/index.php/vod/detail/id/%s.html", base, sourceID),
@@ -590,12 +529,6 @@ func maccmsDetailCandidates(source, base, sourceID string) []string {
 		return []string{
 			fmt.Sprintf("%s/index.php/vod/play/id/%s.html", base, sourceID),
 			fmt.Sprintf("%s/index.php/vod/detail/id/%s.html", base, sourceID),
-		}
-	case sourceHuaguo:
-		return []string{
-			fmt.Sprintf("%s/zywview/%s.html", base, sourceID),
-			fmt.Sprintf("%s/zywdetail/%s.html", base, sourceID),
-			fmt.Sprintf("%s/detail/%s.html", base, sourceID),
 		}
 	default:
 		return nil
@@ -911,20 +844,12 @@ func (d *Downloader) searchMaccms(ctx context.Context, source, query string) ([]
 	base := d.duanjuBaseURL(source)
 	var address string
 	switch source {
-	case sourceHuaguo:
-		address = fmt.Sprintf("%s/search.html?searchword=%s", base, url.QueryEscape(query))
-	case sourceWuguo:
-		address = fmt.Sprintf("%s/index.php/vod/search/page/1/wd/%s.html", base, url.PathEscape(query))
 	case sourceMiguo:
 		address = fmt.Sprintf("%s/vodsearch/%s-------------.html", base, url.PathEscape(query))
-	case sourceShuangguo:
-		address = fmt.Sprintf("%s/search/%s----------1---.html", base, url.PathEscape(query))
 	case sourceYanguo:
 		address = fmt.Sprintf("%s/index.php/vod/search.html?wd=%s", base, url.QueryEscape(query))
 	case sourceTaoguo:
 		address = fmt.Sprintf("%s/index.php/vod/search/wd/%s.html", base, url.PathEscape(query))
-	case sourceYouguo:
-		address = fmt.Sprintf("%s/index.php/vod/search/wd/%s/", base, url.PathEscape(query))
 	case sourceLiuguo:
 		address = fmt.Sprintf("%s/vodsearch/%s-.html", base, url.PathEscape(query))
 	default:

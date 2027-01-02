@@ -282,14 +282,14 @@ void main() {
   testWidgets('DSD VIP episodes open playback without a confirmation dialog', (
     tester,
   ) async {
-    if (!SourceSite.isAvailable(SourceSite.dsd.id)) return;
+    if (!SourceSite.isAvailable('huangju')) return;
     size(tester, const Size(390, 844));
     final repository = DownloadRepository();
     final store = await makeStore();
     final drama = const Drama(
-      id: 'dsd:100',
-      source: 'dsd',
-      title: '帝果合成剧',
+      id: 'huangju:100',
+      source: 'huangju',
+      title: '剧果合成剧',
       episodes: 1,
     );
     repository.detailOverride = DramaDetail(drama, [

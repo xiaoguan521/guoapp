@@ -15,22 +15,25 @@ void main() {
   const red = FixtureRepository.free;
   const other = FixtureRepository.vip;
 
-  test('edition sources include DSD only in the all-source build', () async {
-    SharedPreferences.setMockInitialValues({'source': 'huangju'});
-    final store = LocalStore(await SharedPreferences.getInstance());
-    expect(appSlug, allSourcesEnabled ? 'zhenguojian' : 'hongguojian');
-    expect(store.sources.length, allSourcesEnabled ? 8 : 1);
-    expect(
-      SourceSite.values.any((source) => source.id == 'dsd'),
-      allSourcesEnabled,
-    );
-    expect(SourceSite.isAvailable('dsd'), allSourcesEnabled);
-    expect(SourceSite.isKnown('dsd'), isTrue);
-    expect(SourceSite.byId('dsd').name, '帝果');
-    expect(store.allowsSource('dsd'), isFalse);
-    expect(store.source, allSourcesEnabled ? 'huangju' : 'hongguo');
-    store.dispose();
-  });
+  test(
+    'edition sources include Huangju only in the all-source build',
+    () async {
+      SharedPreferences.setMockInitialValues({'source': 'huangju'});
+      final store = LocalStore(await SharedPreferences.getInstance());
+      expect(appSlug, allSourcesEnabled ? 'zhenguojian' : 'hongguojian');
+      expect(store.sources.length, allSourcesEnabled ? 7 : 1);
+      expect(
+        SourceSite.values.any((source) => source.id == 'huangju'),
+        allSourcesEnabled,
+      );
+      expect(SourceSite.isAvailable('huangju'), allSourcesEnabled);
+      expect(SourceSite.isKnown('huangju'), isTrue);
+      expect(SourceSite.byId('huangju').name, '剧果');
+      expect(store.allowsSource('huangju'), isFalse);
+      expect(store.source, allSourcesEnabled ? 'huangju' : 'hongguo');
+      store.dispose();
+    },
+  );
 
   test(
     'edition filtering preserves favorites and history through backup restore',
@@ -120,23 +123,23 @@ void main() {
         ).toJson(),
         const LocalProfile(
           id: 'viewer',
-          name: '帝果旧用户',
-          sources: ['dsd'],
+          name: '剧果旧用户',
+          sources: ['huangju'],
           download: false,
         ).toJson(),
       ]),
       'activeProfile': 'viewer',
-      'profile.viewer.source': 'dsd',
+      'profile.viewer.source': 'huangju',
     });
     final store = LocalStore(await SharedPreferences.getInstance());
     expect(store.configurationError, isNull);
-    expect(store.profile.sources, ['dsd']);
+    expect(store.profile.sources, ['huangju']);
     expect(
       store.sources.map((source) => source.id),
-      allSourcesEnabled ? ['dsd'] : [],
+      allSourcesEnabled ? ['huangju'] : [],
     );
-    expect(store.source, allSourcesEnabled ? 'dsd' : '');
-    expect(store.allowsSource('dsd'), allSourcesEnabled);
+    expect(store.source, allSourcesEnabled ? 'huangju' : '');
+    expect(store.allowsSource('huangju'), allSourcesEnabled);
     store.dispose();
   });
 

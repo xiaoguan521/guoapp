@@ -35,12 +35,6 @@ func (d *Downloader) nativeCoverAddress(ctx context.Context, drama nativeDrama) 
 	case sourceHuangju:
 		fresh, _, err := d.fetchHuangjuDetail(ctx, id)
 		return nativeNormalize(fresh).Cover, err
-	case sourceYeguo:
-		fresh, _, err := d.fetchYeguoDetail(ctx, id)
-		return nativeNormalize(fresh).Cover, err
-	case sourceDSD:
-		fresh, _, err := d.fetchDSDDetail(ctx, id)
-		return nativeNormalize(fresh).Cover, err
 	default:
 		if isDuanjuProviderSource(source) {
 			fresh, _, err := d.fetchDuanjuDetail(ctx, source, id)

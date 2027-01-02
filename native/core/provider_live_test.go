@@ -29,8 +29,6 @@ func TestLiveProviderCatalogRankingDetailAndPlaybackSmoke(t *testing.T) {
 		board  string
 	}{
 		{source: sourceHuangju, board: "huangju-hot"},
-		{source: sourceYeguo, board: "yeguo-recommend"},
-		{source: sourceDSD, board: "dsd-catalog"},
 	} {
 		t.Run(scenario.source, func(t *testing.T) {
 			dramas, more, err := fetchLiveCatalogPage(ctx, engine.downloader, scenario.source)
@@ -95,10 +93,6 @@ func fetchLiveCatalogPage(ctx context.Context, d *Downloader, source string) ([]
 	switch source {
 	case sourceHuangju:
 		return d.fetchHuangjuCatalogPage(ctx, 1, "", "")
-	case sourceYeguo:
-		return d.fetchYeguoCatalogPage(ctx, 1, "", "")
-	case sourceDSD:
-		return d.fetchDSDCatalogPage(ctx, 1, "", "")
 	default:
 		return nil, false, errNativeBuildSource
 	}
@@ -177,10 +171,6 @@ func fetchLiveDetail(ctx context.Context, d *Downloader, source, sourceID string
 	switch source {
 	case sourceHuangju:
 		return d.fetchHuangjuDetail(ctx, sourceID)
-	case sourceYeguo:
-		return d.fetchYeguoDetail(ctx, sourceID)
-	case sourceDSD:
-		return d.fetchDSDDetail(ctx, sourceID)
 	default:
 		return Drama{}, nil, errNativeBuildSource
 	}
@@ -270,91 +260,6 @@ func TestLiveMiguoCatalogSearchAndDetail(t *testing.T) {
 		len(items), len(results), drama.Title, len(chapters), playable, size)
 }
 
-func TestLiveShuangguoCatalogSearchAndDetail(t *testing.T) {
-	if os.Getenv("CHECK_LIVE_PROVIDERS") != "true" {
-		t.Skip("set CHECK_LIVE_PROVIDERS=true to touch live provider text APIs")
-	}
-	engine, err := newNativeEngine(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(engine.downloads.close)
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
-	defer cancel()
-	d := engine.downloader
-
-	first, more, err := d.fetchMaccmsCatalogPage(ctx, sourceShuangguo, 1, "all")
-	if err != nil || len(first) == 0 {
-		t.Fatalf("shuangguo catalog failed: count=%d more=%t err=%v", len(first), more, err)
-	}
-	if !more {
-		t.Fatalf("shuangguo should report more pages")
-	}
-	second, _, err := d.fetchMaccmsCatalogPage(ctx, sourceShuangguo, 2, "all")
-	if err != nil || len(second) == 0 {
-		t.Fatalf("shuangguo second page failed: count=%d err=%v", len(second), err)
-	}
-	seen := map[string]bool{}
-	for _, drama := range append(append([]Drama{}, first...), second...) {
-		if drama.ID == "" || drama.Source != sourceShuangguo || drama.Title == "" {
-			t.Fatalf("shuangguo catalog item is incomplete: %+v", drama)
-		}
-		if seen[drama.ID] {
-			t.Fatalf("shuangguo paging repeated %s", drama.ID)
-		}
-		seen[drama.ID] = true
-	}
-
-	trait, _, err := d.fetchMaccmsCatalogPage(ctx, sourceShuangguo, 1, "现代都市")
-	if err != nil || len(trait) == 0 {
-		t.Fatalf("shuangguo trait catalog failed: count=%d err=%v", len(trait), err)
-	}
-	// 题材分类是「全部」的子集，重合正常；关键是它确实被题材过滤过，
-	// 不能与「全部」首页返回同一批条目。
-	same := 0
-	for _, drama := range trait {
-		if seen[drama.ID] {
-			same++
-		}
-	}
-	if same == len(trait) && len(trait) == len(first) {
-		t.Fatalf("shuangguo trait category returned the same page as the all category")
-	}
-
-	results, err := d.searchMaccms(ctx, sourceShuangguo, "狂")
-	if err != nil || len(results) == 0 {
-		t.Fatalf("shuangguo search failed: count=%d err=%v", len(results), err)
-	}
-
-	drama, chapters, err := d.fetchMaccmsDetail(ctx, sourceShuangguo, first[0].SourceID)
-	if err != nil || len(chapters) == 0 {
-		t.Fatalf("shuangguo detail failed: chapters=%d err=%v", len(chapters), err)
-	}
-	if drama.Title == "" || drama.Source != sourceShuangguo {
-		t.Fatalf("shuangguo detail is incomplete: %+v", drama)
-	}
-	playable := 0
-	for _, chapter := range chapters {
-		if strings.TrimSpace(chapter.VideoURL) != "" {
-			playable++
-		}
-	}
-	if playable == 0 {
-		t.Fatalf("shuangguo detail has no playable chapter among %d", len(chapters))
-	}
-	media, err := d.resolveDuanjuMedia(ctx, Task{
-		DramaID: nativeNormalize(first[0]).ID, Chapter: chapters[0],
-	})
-	if err != nil {
-		t.Fatalf("shuangguo 解析播放地址失败: %v", err)
-	}
-	size := liveSegmentBytes(t, media.URL, shuangguoBaseURL+"/")
-	if size < 1024 {
-		t.Fatalf("shuangguo 首分片只有 %d 字节，地址可用但取不到画面: %s", size, media.URL)
-	}
-	t.Logf("shuangguo catalog=%d+%d trait=%d search=%d detail=%s chapters=%d playable=%d 首分片=%d字节",
-		len(first), len(second), len(trait), len(results), drama.Title, len(chapters), playable, size)
-}
 
 func TestLiveYanguoCatalogSearchAndDetail(t *testing.T) {
 	if os.Getenv("CHECK_LIVE_PROVIDERS") != "true" {
@@ -469,81 +374,6 @@ func TestLiveTaoguoResolvesWrapperPlayerPage(t *testing.T) {
 		len(first), len(results), drama.Title, len(chapters), media.URL)
 }
 
-func TestLiveYouguoCatalogSearchAndDetail(t *testing.T) {
-	if os.Getenv("CHECK_LIVE_PROVIDERS") != "true" {
-		t.Skip("set CHECK_LIVE_PROVIDERS=true to touch live provider text APIs")
-	}
-	engine, err := newNativeEngine(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(engine.downloads.close)
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
-	defer cancel()
-	d := engine.downloader
-
-	first, more, err := d.fetchMaccmsCatalogPage(ctx, sourceYouguo, 1, "22")
-	if err != nil || len(first) == 0 {
-		t.Fatalf("youguo catalog failed: count=%d more=%t err=%v", len(first), more, err)
-	}
-	if !more {
-		t.Fatal("youguo should report more pages")
-	}
-	second, _, err := d.fetchMaccmsCatalogPage(ctx, sourceYouguo, 2, "22")
-	if err != nil || len(second) == 0 {
-		t.Fatalf("youguo page 2 failed: count=%d err=%v", len(second), err)
-	}
-	pageOne := map[string]bool{}
-	for _, drama := range first {
-		pageOne[drama.ID] = true
-	}
-	overlap := 0
-	for _, drama := range second {
-		if pageOne[drama.ID] {
-			overlap++
-		}
-	}
-	if overlap == len(second) {
-		t.Fatalf("youguo page 2 repeated page 1 entirely (%d items)", overlap)
-	}
-	// 编号必须取自 /play/id/{id}/sid/{sid}/nid/{nid}/，不能取成线路或分集序号。
-	for _, drama := range first {
-		if drama.SourceID == "1" || drama.Title == "" {
-			t.Fatalf("youguo catalog id extraction is wrong: %+v", drama)
-		}
-	}
-
-	results, err := d.searchMaccms(ctx, sourceYouguo, "巨乳")
-	if err != nil || len(results) == 0 {
-		t.Fatalf("youguo search failed: count=%d err=%v", len(results), err)
-	}
-
-	drama, chapters, err := d.fetchMaccmsDetail(ctx, sourceYouguo, first[0].SourceID)
-	if err != nil {
-		t.Fatalf("youguo detail failed: %v", err)
-	}
-	// 该站播放页里的其它链接是相关推荐，只能算作单集。
-	if len(chapters) != 1 {
-		t.Fatalf("youguo should expose exactly one part, got %d", len(chapters))
-	}
-	if drama.Title == "" {
-		t.Fatal("youguo detail title is empty")
-	}
-	for _, chapter := range chapters {
-		if !strings.Contains(chapter.PageURL, first[0].SourceID) {
-			t.Fatalf("youguo chapter points at another drama: %q for %s", chapter.PageURL, first[0].SourceID)
-		}
-	}
-	media, err := d.resolveDuanjuWebPage(ctx, sourceYouguo, chapters[0].PageURL, youguoBaseURL+"/")
-	if err != nil {
-		t.Fatalf("youguo play resolution failed: %v", err)
-	}
-	if !duanjuLooksLikeMedia(media.URL) {
-		t.Fatalf("youguo should resolve to a media address, got %q", media.URL)
-	}
-	t.Logf("youguo catalog=%d/%d search=%d detail=%s chapters=%d media=%s",
-		len(first), len(second), len(results), drama.Title, len(chapters), media.URL)
-}
 
 func TestLiveLiuguoCatalogSearchAndDetail(t *testing.T) {
 	if os.Getenv("CHECK_LIVE_PROVIDERS") != "true" {
@@ -691,7 +521,7 @@ func TestLiveMeiguoCatalogSuggestSearchAndDetail(t *testing.T) {
 		len(first), len(second), len(results), hits, drama.Title, len(chapters), media.URL)
 }
 
-func TestLiveXiaoguoAndChengguoDetail(t *testing.T) {
+func TestLiveXiaoguoDetail(t *testing.T) {
 	if os.Getenv("CHECK_LIVE_PROVIDERS") != "true" {
 		t.Skip("set CHECK_LIVE_PROVIDERS=true to touch live provider text APIs")
 	}
@@ -706,11 +536,8 @@ func TestLiveXiaoguoAndChengguoDetail(t *testing.T) {
 
 	for _, item := range []struct{ source, id string }{
 		{sourceXiaoguo, "302677"},
-		{sourceChengguo, "22723"},
 		{sourceMiguo, "238123"},
 		{sourceYanguo, "546309"},
-		{sourceHuaguo, "1"},
-		{sourceWuguo, "1"},
 	} {
 		drama, chapters, err := d.fetchMaccmsDetail(ctx, item.source, item.id)
 		if err != nil {
@@ -759,7 +586,6 @@ func TestLiveYingguoAndLuguoPlayback(t *testing.T) {
 		{source: sourceYingguo, category: "21"},
 		{source: sourceLuguo, category: "26"},
 		{source: sourceLiguo, category: "20"},
-		{source: sourceJuguo, category: "66"},
 		{source: sourceZaoguo, category: "29"},
 		{source: sourceMangguo, category: "20"},
 	} {
