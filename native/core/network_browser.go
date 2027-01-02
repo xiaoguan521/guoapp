@@ -14,7 +14,7 @@ import (
 	"github.com/bogdanfinn/tls-client/profiles"
 )
 
-const huangguoBrowserProfile = "Chrome 150"
+const huangguoBrowserProfile = "Chrome 150 Android"
 
 type browserHTTPClient interface {
 	Do(*fhttp.Request) (*fhttp.Response, error)
@@ -29,6 +29,7 @@ type huangguoBrowserTransport struct {
 	record    func(diagnosticEvent)
 	mu        sync.Mutex
 	clients   map[string]browserHTTPClient
+	warmed    map[string]bool
 	newClient func(string) (browserHTTPClient, error)
 }
 
@@ -37,7 +38,7 @@ func newHuangguoBrowserTransport(base http.RoundTripper, downloader *Downloader)
 	transport := &huangguoBrowserTransport{
 		base: base, router: downloader.proxyRouter, hosts: browserTransportHosts(configured.Host),
 		insecure: downloader.cfg.InsecureTLS, record: downloader.recordDiagnostic,
-		clients: make(map[string]browserHTTPClient),
+		clients: make(map[string]browserHTTPClient), warmed: make(map[string]bool),
 	}
 	transport.newClient = transport.createClient
 	return transport
@@ -75,7 +76,6 @@ func (transport *huangguoBrowserTransport) createClient(proxy string) (browserHT
 	idleTimeout := 90 * time.Second
 	options := []tlsclient.HttpClientOption{
 		tlsclient.WithClientProfile(profiles.Chrome_150),
-		tlsclient.WithRandomTLSExtensionOrder(),
 		tlsclient.WithDisableHttp3(),
 		tlsclient.WithNotFollowRedirects(),
 		tlsclient.WithTimeoutSeconds(45),
@@ -125,17 +125,19 @@ func (transport *huangguoBrowserTransport) client(request *http.Request) (browse
 func huangguoBrowserHeaders(request *http.Request) fhttp.Header {
 	headers := fhttp.Header{
 		"sec-ch-ua":                 {`"Chromium";v="150", "Google Chrome";v="150", "Not_A Brand";v="24"`},
-		"sec-ch-ua-mobile":          {"?0"},
-		"sec-ch-ua-platform":        {`"macOS"`},
+		"sec-ch-ua-mobile":          {"?1"},
+		"sec-ch-ua-platform":        {`"Android"`},
 		"upgrade-insecure-requests": {"1"},
-		"user-agent":                {"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"},
+		"user-agent":                {"Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Mobile Safari/537.36"},
 		"accept":                    {"text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8"},
 		"sec-fetch-site":            {"same-origin"},
 		"sec-fetch-mode":            {"navigate"},
 		"sec-fetch-user":            {"?1"},
 		"sec-fetch-dest":            {"document"},
+		"accept-encoding":           {"gzip, deflate, br, zstd"},
 		"accept-language":           {"zh-CN,zh;q=0.9"},
-		fhttp.HeaderOrderKey:        {"sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform", "upgrade-insecure-requests", "user-agent", "accept", "sec-fetch-site", "sec-fetch-mode", "sec-fetch-user", "sec-fetch-dest", "referer", "accept-encoding", "accept-language", "cookie"},
+		"priority":                  {"u=0, i"},
+		fhttp.HeaderOrderKey:        {"sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform", "upgrade-insecure-requests", "user-agent", "accept", "sec-fetch-site", "sec-fetch-mode", "sec-fetch-user", "sec-fetch-dest", "referer", "accept-encoding", "accept-language", "priority", "cookie"},
 	}
 	if mode := request.Header.Get("Sec-Fetch-Mode"); mode != "" && mode != "navigate" {
 		headers["accept"] = []string{firstNonEmpty(request.Header.Get("Accept"), "*/*")}
@@ -143,6 +145,7 @@ func huangguoBrowserHeaders(request *http.Request) fhttp.Header {
 		headers["sec-fetch-dest"] = []string{firstNonEmpty(request.Header.Get("Sec-Fetch-Dest"), "empty")}
 		delete(headers, "upgrade-insecure-requests")
 		delete(headers, "sec-fetch-user")
+		headers["priority"] = []string{"u=1, i"}
 	}
 	for key, values := range request.Header {
 		lower := strings.ToLower(key)
@@ -167,6 +170,35 @@ func standardBrowserHeaders(headers fhttp.Header) http.Header {
 	return result
 }
 
+func (transport *huangguoBrowserTransport) warmAgeGate(request *http.Request, client browserHTTPClient) {
+	host := strings.ToLower(request.URL.Host)
+	if host != "huangguo.video" && !strings.HasSuffix(host, ".huangguo.video") {
+		return
+	}
+	transport.mu.Lock()
+	if transport.warmed == nil {
+		transport.warmed = make(map[string]bool)
+	}
+	if transport.warmed[host] {
+		transport.mu.Unlock()
+		return
+	}
+	transport.warmed[host] = true
+	transport.mu.Unlock()
+	home := request.Clone(request.Context())
+	home.Method = http.MethodGet
+	home.URL = &url.URL{Scheme: request.URL.Scheme, Host: request.URL.Host, Path: "/"}
+	home.Header = http.Header{}
+	upstream, err := fhttp.NewRequestWithContext(request.Context(), http.MethodGet, home.URL.String(), nil)
+	if err != nil {
+		return
+	}
+	upstream.Header = huangguoBrowserHeaders(home)
+	if response, err := client.Do(upstream); err == nil && response != nil && response.Body != nil {
+		response.Body.Close()
+	}
+}
+
 func (transport *huangguoBrowserTransport) RoundTrip(request *http.Request) (*http.Response, error) {
 	if !transport.matches(request) {
 		return transport.base.RoundTrip(request)
@@ -175,6 +207,7 @@ func (transport *huangguoBrowserTransport) RoundTrip(request *http.Request) (*ht
 	if err != nil {
 		return nil, fmt.Errorf("黄果浏览器客户端初始化失败：%w", publicError(err))
 	}
+	transport.warmAgeGate(request, client)
 	upstream, err := fhttp.NewRequestWithContext(request.Context(), request.Method, request.URL.String(), request.Body)
 	if err != nil {
 		return nil, err

@@ -328,6 +328,19 @@ func (d *Downloader) fetchHuangguoVideoChapters(ctx context.Context, sourceID st
 	return drama.DisplayTitle(), chapters, err
 }
 
+func (d *Downloader) huangguoVideoCandidateBaseURLs() []string {
+	seen := map[string]bool{}
+	var candidates []string
+	for _, base := range []string{d.providerBaseURL(sourceHuangguoVideo), huangguoVideoBaseURL} {
+		base = strings.TrimRight(strings.TrimSpace(base), "/")
+		if base != "" && !seen[base] {
+			seen[base] = true
+			candidates = append(candidates, base)
+		}
+	}
+	return candidates
+}
+
 func (d *Downloader) fetchHuangguoVideoDetail(ctx context.Context, sourceID string) (Drama, []Chapter, error) {
 	sourceID = strings.Trim(strings.TrimSpace(sourceID), "/")
 	if sourceID == "" {
@@ -337,8 +350,15 @@ func (d *Downloader) fetchHuangguoVideoDetail(ctx context.Context, sourceID stri
 	if !strings.HasPrefix(detailPath, "series/") && !strings.HasPrefix(detailPath, "video/") {
 		detailPath = "series/" + detailPath
 	}
-	detailURL := strings.TrimRight(huangguoVideoBaseURL, "/") + "/" + detailPath
-	body, err := d.fetchProviderText(ctx, detailURL, huangguoVideoBaseURL+"/")
+	var detailURL, body string
+	var err error
+	for _, base := range d.huangguoVideoCandidateBaseURLs() {
+		detailURL = strings.TrimRight(base, "/") + "/" + detailPath
+		body, err = d.fetchProviderText(ctx, detailURL, base+"/")
+		if err == nil {
+			break
+		}
+	}
 	if err != nil {
 		return Drama{}, nil, err
 	}
