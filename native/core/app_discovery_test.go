@@ -134,10 +134,6 @@ func TestNativeCoverMetadataRejectsOtherDramaAndKeepsCurrentHost(t *testing.T) {
 	if _, err := parseHuangguoSortDetail(strings.ReplaceAll(body, "/video/100/", "/video/101/"), "https://huangguoai.ai/video/100/", patch); err == nil {
 		t.Fatal("another drama's cover accepted")
 	}
-	d := &Downloader{providerHosts: map[string]string{sourceHuangdou: "https://mirror.example.test"}}
-	if got := nativeCoverReferer(d, sourceHuangdou, "https://new-cover.example.test/synthetic.img"); got != "https://mirror.example.test/home" {
-		t.Fatal("cover referer ignored active source mirror", got)
-	}
 }
 
 func TestMergeNativeDramaPinsCachedCover(t *testing.T) {

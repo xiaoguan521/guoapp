@@ -133,8 +133,8 @@ void main() {
       expect(restarted.following(seasonOne.id)!.newSeasons, 0);
       await restarted.refreshDramas([
         const Drama(
-          id: 'huangdou:season-three',
-          source: 'huangdou',
+          id: 'huangju:season-three',
+          source: 'huangju',
           title: '合成系列 第三季',
         ),
       ]);

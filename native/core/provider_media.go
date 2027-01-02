@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -19,6 +18,7 @@ type providerMedia struct {
 	HLSKey      []byte
 	CENCKey     []byte
 	Quality     int
+	Transcode   bool
 	Variants    []providerMedia
 }
 
@@ -33,8 +33,6 @@ func (d *Downloader) providerBaseURL(source string) string {
 		}
 	case sourceHuangguoVideo:
 		configured, fallback = d.cfg.HuangguoVideoURL, huangguoVideoBaseURL
-	case sourceHuangdou:
-		configured, fallback = d.cfg.HuangdouURL, huangdouBaseURL
 	case sourceHongguo:
 		configured, fallback = d.cfg.HongguoURL, hongguoBaseURL
 	case sourceHuangju:
@@ -63,10 +61,6 @@ func providerSourceForURL(raw string) string {
 		return sourceHuangguoAI
 	case host == "huangguo.video":
 		return sourceHuangguoVideo
-	case host == "ferncider.cc" || host == "onyxripple.cc" || host == "reeflumen.cc" ||
-		host == "niniharbor.top" || host == "halomeadow.top" || host == "larksummit.icu" ||
-		host == "tideember.cc" || host == "xqjurgek.top":
-		return sourceHuangdou
 	case host == "hongguoduanju.com" || host == "www.hongguoduanju.com":
 		return sourceHongguo
 	case host == "huangju.net" || host == "www.huangju.net" || host == "api.huangju.net":
@@ -169,21 +163,6 @@ func (d *Downloader) resolveProviderMedia(ctx context.Context, task Task) (provi
 		}
 	}
 	media := providerMedia{URL: chapter.VideoURL, Referer: firstNonEmpty(chapter.Referer, d.providerBaseURL(chapter.Source)+"/")}
-	if chapter.Source == sourceHuangdou {
-		_, sourceID, valid := splitProviderDramaID(task.DramaID)
-		if valid {
-			sequence, err := strconv.Atoi(chapter.EpisodeString(task.Index))
-			if err != nil || sequence < 1 {
-				return providerMedia{}, fmt.Errorf("黄豆集数无效")
-			}
-			client := newHuangdouAPIClient(d)
-			media, err = d.resolveHuangdouPlayback(ctx, client, sourceID, sequence)
-			if err != nil {
-				return providerMedia{}, err
-			}
-			media.Referer = client.host + "/home"
-		}
-	}
 	if chapter.Source == sourceHuangguoAI {
 		if _, sourceID, valid := splitProviderDramaID(task.DramaID); valid {
 			if resolved, err := d.resolveHuangguoAIMedia(ctx, sourceID, chapter.EpisodeString(task.Index)); err == nil {

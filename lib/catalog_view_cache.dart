@@ -13,7 +13,6 @@ class CatalogViewCache {
     required String query,
     required String category,
     required bool onlineSearch,
-    required bool hideVip,
     required Set<String> allowedSources,
     required int profileEpoch,
     required CatalogView view,
@@ -23,7 +22,6 @@ class CatalogViewCache {
       query,
       category,
       onlineSearch,
-      hideVip,
       permissionKey.join('\u0000'),
       profileEpoch,
       view.sort,
@@ -47,7 +45,6 @@ class CatalogViewCache {
             categoryName(drama.category) != category.substring(6)) {
           return false;
         }
-        if (hideVip && drama.source == 'huangdou' && drama.vip) return false;
         if (onlineSearch || terms.isEmpty) return true;
         final text = _searchText.putIfAbsent(
           drama,

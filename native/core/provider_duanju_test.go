@@ -27,7 +27,7 @@ func duanjuFixtureDownloader(t *testing.T, handler http.HandlerFunc) (*Downloade
 }
 
 func TestDuanjuRegistryKeepsDistinctIdentitiesFromExistingSources(t *testing.T) {
-	existing := []string{sourceHongguo, sourceHuangdou, sourceHuangju, sourceYeguo, sourceDSD, sourceHuangguoAI, sourceHuangguoVideo, sourceCloudFront}
+	existing := []string{sourceHongguo, sourceHuangju, sourceYeguo, sourceDSD, sourceHuangguoAI, sourceHuangguoVideo, sourceCloudFront}
 	seen := map[string]bool{}
 	for _, source := range existing {
 		seen[source] = true
@@ -251,8 +251,6 @@ func TestDuanjuMaccmsPlayerIgnoresBuiltInSampleClip(t *testing.T) {
 	}
 }
 
-
-
 func TestDuanjuMaccmsAcceptsHashedClassNamesAndWidenedEpisodes(t *testing.T) {
 	document, err := html.Parse(strings.NewReader(`<html><body>
 	<ul id="home1" class="_9dbe81752a1dbf17-vodlist clearfix">
@@ -454,7 +452,6 @@ func TestDuanjuNormalizePlaybackURLStripsTrailingPunctuation(t *testing.T) {
 	}
 }
 
-
 func TestDuanjuGuanguoEmptyDetailIsReportedAsUpstream(t *testing.T) {
 	d, _ := duanjuFixtureDownloader(t, func(writer http.ResponseWriter, request *http.Request) {
 		if !strings.Contains(request.URL.Path, "shortVideoDetail") {
@@ -617,8 +614,6 @@ func TestXingguoWalkDrivesTheWholeCatalogUpdate(t *testing.T) {
 		t.Fatalf("xingguo update must walk resource ids, got %v", categories)
 	}
 }
-
-
 
 func TestDuanjuMaccmsSourceIDHandlesLineAndPartPaths(t *testing.T) {
 	cases := map[string]string{

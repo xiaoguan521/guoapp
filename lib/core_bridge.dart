@@ -396,9 +396,7 @@ class NativeRepository extends AppRepository {
 
   @override
   Future<Drama?> supplementMetadata(Drama drama) async {
-    if (!(drama.source == 'hongguo' && drama.onlineDate.isEmpty ||
-        drama.source == 'huangdou' &&
-            (drama.heat.isEmpty || drama.vipStatus == null))) {
+    if (!(drama.source == 'hongguo' && drama.onlineDate.isEmpty)) {
       return null;
     }
     final result = await _read('metadata', {
