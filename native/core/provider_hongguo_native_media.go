@@ -14,6 +14,32 @@ import (
 
 var errHongguoNoCompatibleMedia = errors.New("红果 App 未返回兼容的媒体，已跳过不支持的编码")
 
+// hongguoTranscodeCandidateError carries a bytevc2 (VVC) media that only
+// becomes playable after local transcoding. It wraps
+// errHongguoNoCompatibleMedia so route/identity rotation keeps trying for a
+// compatible variant first; resolveHongguoAppMedia falls back to the
+// candidate only after every route fails. Adapted from kuoluoss/zhenguojian
+// 0.9.14 VVC transcode playback.
+type hongguoTranscodeCandidateError struct {
+	media providerMedia
+}
+
+func (err *hongguoTranscodeCandidateError) Error() string {
+	return errHongguoNoCompatibleMedia.Error()
+}
+
+func (err *hongguoTranscodeCandidateError) Unwrap() error {
+	return errHongguoNoCompatibleMedia
+}
+
+func hongguoTranscodeCandidate(err error) (providerMedia, bool) {
+	var candidate *hongguoTranscodeCandidateError
+	if errors.As(err, &candidate) && candidate.media.URL != "" {
+		return candidate.media, true
+	}
+	return providerMedia{}, false
+}
+
 func (downloader *Downloader) resolveHongguoAppMedia(ctx context.Context, videoID string) (providerMedia, error) {
 	if !hongguoNumericID.MatchString(videoID) {
 		return providerMedia{}, errors.New("红果视频 ID 无效")
@@ -41,6 +67,12 @@ func (downloader *Downloader) resolveHongguoAppMedia(ctx context.Context, videoI
 	media, legacyErr := downloader.resolveHongguoLegacyAppMedia(legacyCtx, videoID)
 	if legacyErr == nil {
 		return media, nil
+	}
+	for _, routeErr := range []error{v5Err, signedErr, legacyErr} {
+		if candidate, ok := hongguoTranscodeCandidate(routeErr); ok {
+			downloader.recordDiagnostic(diagnosticEvent{Event: "hongguo.playback.vvc_transcode_fallback", Level: "warning", Source: sourceHongguo, RequestedQuality: candidate.Quality})
+			return candidate, nil
+		}
 	}
 	return providerMedia{}, fmt.Errorf("V5 单集取流：%v；匿名设备取流：%v；兼容取流：%w", publicError(v5Err), publicError(signedErr), legacyErr)
 }
@@ -143,6 +175,11 @@ func (downloader *Downloader) resolveHongguoPreloadMedia(ctx context.Context, vi
 	}
 	media, err := selectHongguoAppMedia(model)
 	if err != nil {
+		if _, ok := hongguoTranscodeCandidate(err); !ok {
+			if _, previousOK := hongguoTranscodeCandidate(previous); previousOK {
+				return providerMedia{}, previous
+			}
+		}
 		return providerMedia{}, fmt.Errorf("单集取流：%v；批量取流：%w", previous, err)
 	}
 	return media, nil
@@ -167,18 +204,17 @@ func selectHongguoAppMedia(model map[string]any) (providerMedia, error) {
 		score int
 	}
 	var choices []scoredMedia
+	var transcodeChoices []scoredMedia
 	for _, row := range variants {
 		variant, _ := row.(map[string]any)
 		meta := nestedMap(variant, "video_meta")
 		codec := strings.ToLower(firstNonEmpty(mapString(meta, "codec_type"), mapString(variant, "codec_type")))
-		if codec == "bytevc2" || strings.Contains(strings.ToLower(mapString(variant, "gear_des_key")), "bytevc2") {
-			continue
-		}
+		transcode := codec == "bytevc2" || strings.Contains(strings.ToLower(mapString(variant, "gear_des_key")), "bytevc2")
 		addresses := hongguoMediaAddresses(variant)
 		if len(addresses) == 0 {
 			continue
 		}
-		media := providerMedia{Referer: "https://novel.snssdk.com/", Duration: time.Duration(duration * float64(time.Second))}
+		media := providerMedia{Referer: "https://novel.snssdk.com/", Duration: time.Duration(duration * float64(time.Second)), Transcode: transcode}
 		encryption := nestedMap(variant, "encrypt_info")
 		spade := firstNonEmpty(mapString(encryption, "spade_a"), mapString(variant, "spade_a"))
 		if spade != "" || encryption["encrypt"] == true || mapString(encryption, "encryption_method") == "cenc-aes-ctr" {
@@ -202,7 +238,11 @@ func selectHongguoAppMedia(model map[string]any) (providerMedia, error) {
 		}
 		for _, address := range addresses {
 			media.URL = address
-			choices = append(choices, scoredMedia{media: media, score: quality})
+			if transcode {
+				transcodeChoices = append(transcodeChoices, scoredMedia{media: media, score: quality})
+			} else {
+				choices = append(choices, scoredMedia{media: media, score: quality})
+			}
 		}
 	}
 	if len(choices) > 0 {
@@ -212,6 +252,22 @@ func selectHongguoAppMedia(model map[string]any) (providerMedia, error) {
 			selected.Variants = append(selected.Variants, choice.media)
 		}
 		return selected, nil
+	}
+	if len(transcodeChoices) > 0 {
+		sort.SliceStable(transcodeChoices, func(i, j int) bool { return transcodeChoices[i].score > transcodeChoices[j].score })
+		selected := transcodeChoices[0].media
+		// Local transcoding is CPU-bound; prefer the highest variant at or
+		// below 720p when one exists.
+		for _, choice := range transcodeChoices {
+			if choice.media.Quality > 0 && choice.media.Quality <= 720 {
+				selected = choice.media
+				break
+			}
+		}
+		for _, choice := range transcodeChoices {
+			selected.Variants = append(selected.Variants, choice.media)
+		}
+		return providerMedia{}, &hongguoTranscodeCandidateError{media: selected}
 	}
 	if keyErr != nil {
 		return providerMedia{}, fmt.Errorf("红果 App 媒体密钥不可用: %w", keyErr)

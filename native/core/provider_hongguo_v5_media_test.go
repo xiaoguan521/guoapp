@@ -281,6 +281,64 @@ func TestHongguoV5Bytevc2OnlyModelIsNoCompatibleMedia(t *testing.T) {
 	}
 }
 
+func TestHongguoBytevc2OnlyModelYieldsTranscodeCandidate(t *testing.T) {
+	model := map[string]any{
+		"video_duration": "60",
+		"video_list": []any{
+			map[string]any{
+				"main_url":   "https://media.example.test/bytevc2-2160.mp4",
+				"video_meta": map[string]any{"codec_type": "bytevc2", "definition": "2160p"},
+			},
+			map[string]any{
+				"main_url":   "https://media.example.test/bytevc2-720.mp4",
+				"video_meta": map[string]any{"codec_type": "bytevc2", "definition": "720p"},
+			},
+		},
+	}
+	_, err := selectHongguoAppMedia(model)
+	if !errors.Is(err, errHongguoNoCompatibleMedia) {
+		t.Fatalf("err = %v, want errHongguoNoCompatibleMedia", err)
+	}
+	candidate, ok := hongguoTranscodeCandidate(err)
+	if !ok {
+		t.Fatalf("err = %v, want transcode candidate", err)
+	}
+	if !candidate.Transcode || candidate.Quality != 720 || candidate.URL != "https://media.example.test/bytevc2-720.mp4" {
+		t.Fatalf("candidate = %+v, want 720p transcode media", candidate)
+	}
+	if len(candidate.Variants) != 2 {
+		t.Fatalf("candidate variants = %d, want 2", len(candidate.Variants))
+	}
+}
+
+func TestHongguoCompatibleModelHasNoTranscodeCandidate(t *testing.T) {
+	model := map[string]any{
+		"video_duration": "60",
+		"video_list": []any{
+			map[string]any{
+				"main_url":   "https://media.example.test/bytevc2.mp4",
+				"video_meta": map[string]any{"codec_type": "bytevc2", "definition": "2160p"},
+			},
+			map[string]any{
+				"main_url":   "https://media.example.test/h264.mp4",
+				"video_meta": map[string]any{"codec_type": "h264", "definition": "720p"},
+			},
+		},
+	}
+	media, err := selectHongguoAppMedia(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if media.Transcode || media.URL != "https://media.example.test/h264.mp4" {
+		t.Fatalf("media = %+v, want compatible h264 media", media)
+	}
+	for _, variant := range media.Variants {
+		if variant.Transcode {
+			t.Fatalf("compatible variants must not include transcode media: %+v", variant)
+		}
+	}
+}
+
 func TestHongguoV5MediaVideoTabModel(t *testing.T) {
 	videoID := "7100000000000001"
 	model := map[string]any{"video_list": []any{}, "video_duration": "1"}
