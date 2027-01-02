@@ -12,31 +12,20 @@ class SourceSite {
   final bool adult;
   bool get onlineSearch => id == 'hongguo' || pagedSearch;
   bool get pagedSearch =>
-      id == 'hongguo' ||
-      id == 'huangguoai' ||
-      id == 'huangju' ||
-      id == 'yeguo' ||
-      id == 'dsd' ||
-      duanjuPaged;
+      id == 'hongguo' || id == 'huangguoai' || id == 'huangju' || duanjuPaged;
   bool get duanjuPaged => const {
-    'yaguo',
     'guanguo',
-    'huaguo',
     'niuguo',
-    'wuguo',
     'maoguo',
     'fanguo',
     'heguo',
     'xingguo',
     'chaoguo',
     'miguo',
-    'shuangguo',
     'yanguo',
     'taoguo',
-    'youguo',
     'liuguo',
     'meiguo',
-    'chengguo',
     'xiaoguo',
   }.contains(id);
   bool get searchSuggestions => id == 'hongguo';
@@ -53,38 +42,28 @@ class SourceSite {
   };
 
   static const hongguo = SourceSite('hongguo', '红果', '短剧 · 漫剧 · AI 剧');
-  static const dsd = SourceSite('dsd', '帝果', '懂色帝 · AV 网页目录', adult: true);
   static const duanjuValues = [
-    SourceSite('yaguo', '芽果', '星芽短剧 · 登录接口'),
     SourceSite('maoguo', '猫果', '七猫短剧 · 签名接口'),
     SourceSite('fanguo', '饭果', '西饭短剧 · 搜索接口'),
     SourceSite('guanguo', '观果', '围观短剧 · 分类接口'),
     SourceSite('heguo', '河果', '河马剧场 · 网页接口'),
     SourceSite('xingguo', '星果', '星星短剧 · 连载接口'),
-    SourceSite('huaguo', '花果', '花生短剧 · 网页目录'),
-    SourceSite('wuguo', '伍果', '五五短剧 · 网页目录'),
     SourceSite('chaoguo', '超果', '超短剧 · AI 成人短剧', adult: true),
     SourceSite('miguo', '米果', '大米星球 · 网页目录'),
-    SourceSite('shuangguo', '爽果', '短剧网 · 网页目录'),
     SourceSite('yanguo', '艳果', 'AV星球 · 网页目录', adult: true),
     SourceSite('taoguo', '桃果', '撸鸡鸡 · 网页目录', adult: true),
-    SourceSite('youguo', '柚果', 'Youavhub · 网页目录', adult: true),
     SourceSite('liuguo', '榴果', '榴莲视频 · 网页目录', adult: true),
     SourceSite('meiguo', '美果', '唯美精品 · 网页目录', adult: true),
-    SourceSite('chengguo', '城果', '不夜城 · 网页目录', adult: true),
     SourceSite('xiaoguo', '宵果', '夜色 · 网页目录', adult: true),
     SourceSite('yingguo', '樱果', 'MissAV · 网页目录', adult: true),
     SourceSite('luguo', '露果', '撸一天 · 网页目录', adult: true),
     SourceSite('liguo', '荔果', '日日撸 · 网页目录', adult: true),
-    SourceSite('juguo', '橘果', '海角乱伦 · 网页目录', adult: true),
     SourceSite('zaoguo', '枣果', '银河视频 · 网页目录', adult: true),
     SourceSite('mangguo', '芒果', '真实人妻 · 网页目录', adult: true),
   ];
   static const knownValues = [
     hongguo,
     SourceSite('huangju', '剧果', '红果黄剧 · AI 成人短剧', adult: true),
-    SourceSite('yeguo', '野果', '野果短剧 · AI 成人短剧', adult: true),
-    dsd,
     SourceSite('huangguo-video', '黄果视频', '黄果 · AI 成人短剧', adult: true),
     SourceSite('huangguoai', '黄果 AI', '黄果 · AI 成人短剧', adult: true),
     SourceSite('cloudfront', '黄果旧版', '黄果 · 旧 API 剧库', adult: true),
@@ -93,8 +72,6 @@ class SourceSite {
   static const allValues = [
     hongguo,
     SourceSite('huangju', '剧果', '红果黄剧 · AI 成人短剧', adult: true),
-    SourceSite('yeguo', '野果', '野果短剧 · AI 成人短剧', adult: true),
-    dsd,
     SourceSite('huangguo-video', '黄果视频', '黄果 · AI 成人短剧', adult: true),
     SourceSite('huangguoai', '黄果 AI', '黄果 · AI 成人短剧', adult: true),
     SourceSite('cloudfront', '黄果旧版', '黄果 · 旧 API 剧库', adult: true),

@@ -22,8 +22,8 @@ func TestNativeCatalogDeferredSaveWritesOnce(t *testing.T) {
 	engine.mu.Unlock()
 
 	for index := 0; index < 3; index++ {
-		source := nativeCatalogKey(sourceYaguo, "feed"+string(rune('a'+index)))
-		engine.saveCatalogCache(source, &nativeCatalogResult{Page: 1, Items: []nativeDrama{{ID: source + ":1", Title: "样本", Source: sourceYaguo}}})
+		source := nativeCatalogKey(sourceMaoguo, "feed"+string(rune('a'+index)))
+		engine.saveCatalogCache(source, &nativeCatalogResult{Page: 1, Items: []nativeDrama{{ID: source + ":1", Title: "样本", Source: sourceMaoguo}}})
 		if _, err := os.Stat(path); !os.IsNotExist(err) {
 			t.Fatal("deferred save must not touch the disk")
 		}
@@ -45,12 +45,12 @@ func TestNativeCatalogDeferredSaveWritesOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	for index := 0; index < 3; index++ {
-		key := nativeCatalogKey(sourceYaguo, "feed"+string(rune('a'+index)))
+		key := nativeCatalogKey(sourceMaoguo, "feed"+string(rune('a'+index)))
 		if len(disk.Catalogs[key]) != 1 {
 			t.Fatalf("category %s was not persisted", key)
 		}
 	}
-	if len(disk.Catalogs[sourceYaguo]) != 3 {
-		t.Fatalf("base aggregate was not persisted: %d", len(disk.Catalogs[sourceYaguo]))
+	if len(disk.Catalogs[sourceMaoguo]) != 3 {
+		t.Fatalf("base aggregate was not persisted: %d", len(disk.Catalogs[sourceMaoguo]))
 	}
 }

@@ -27,13 +27,13 @@ func duanjuFixtureDownloader(t *testing.T, handler http.HandlerFunc) (*Downloade
 }
 
 func TestDuanjuRegistryKeepsDistinctIdentitiesFromExistingSources(t *testing.T) {
-	existing := []string{sourceHongguo, sourceHuangju, sourceYeguo, sourceDSD, sourceHuangguoAI, sourceHuangguoVideo, sourceCloudFront}
+	existing := []string{sourceHongguo, sourceHuangju, sourceHuangguoAI, sourceHuangguoVideo, sourceCloudFront}
 	seen := map[string]bool{}
 	for _, source := range existing {
 		seen[source] = true
 	}
-	if len(duanjuProviderCatalog) != 26 {
-		t.Fatalf("duanju catalog should register 26 sources, got %d", len(duanjuProviderCatalog))
+	if len(duanjuProviderCatalog) != 17 {
+		t.Fatalf("duanju catalog should register 17 sources, got %d", len(duanjuProviderCatalog))
 	}
 	for _, spec := range duanjuProviderCatalog {
 		if seen[spec.ID] {
@@ -50,63 +50,10 @@ func TestDuanjuRegistryKeepsDistinctIdentitiesFromExistingSources(t *testing.T) 
 			t.Fatalf("duanju source %q does not recognize its own host %q", spec.ID, spec.Base)
 		}
 	}
-	if canonicalProviderSource("星芽") != sourceYaguo || canonicalProviderSource("七猫") != sourceMaoguo {
+	if canonicalProviderSource("七猫") != sourceMaoguo {
 		t.Fatal("duanju chinese aliases are not canonicalized")
 	}
 }
-
-func TestDuanjuYaguoParsesCatalogDetailAndSearch(t *testing.T) {
-	d, server := duanjuFixtureDownloader(t, func(writer http.ResponseWriter, request *http.Request) {
-		writer.Header().Set("Content-Type", "application/json")
-		switch {
-		case strings.Contains(request.URL.Path, "/user/v1/account/login"):
-			_, _ = writer.Write([]byte(`{"code":"ok","data":{"token":"fixture-token"}}`))
-		case strings.Contains(request.URL.Path, "/cloud/v2/theater/home_page"):
-			if request.Header.Get("authorization") != "fixture-token" {
-				t.Errorf("yaguo catalog did not send the authorization header")
-			}
-			_, _ = writer.Write([]byte(`{"code":"ok","data":{"total":48,"is_end":false,"list":[{"type":"Theater","theater":{"id":51,"title":"女神的近身高手","descrip":"神医兵王","cover_url":"https://qiniu.example.cn/a.jpg","total":100,"tags":null}}]}}`))
-		case strings.Contains(request.URL.Path, "/v2/theater_parent/detail"):
-			_, _ = writer.Write([]byte(`{"code":"ok","data":{"id":51,"title":"女神的近身高手","cover_url":"https://qiniu.example.cn/a.jpg","is_over":2,"total":2,"theaters":[{"id":61842,"num":1,"son_title":"第1集","son_video_url":"http://cdn.example.cn/1.mp4"},{"id":61843,"num":2,"son_title":"第2集","son_video_url":"http://cdn.example.cn/2.mp4"}]}}`))
-		case strings.Contains(request.URL.Path, "/v3/search"):
-			_, _ = writer.Write([]byte(`{"code":"ok","data":{"list":[{"theater":{"id":77,"title":"搜索样本","cover_url":"https://qiniu.example.cn/b.jpg","total":9}}]}}`))
-		default:
-			http.NotFound(writer, request)
-		}
-	})
-	d.providerHosts[sourceYaguo] = server.URL
-
-	items, more, err := d.fetchYaguoCatalogPage(context.Background(), 1, "")
-	if err != nil || len(items) != 1 {
-		t.Fatalf("yaguo catalog failed: %+v %v", items, err)
-	}
-	if items[0].ID != "yaguo:51" || items[0].Source != sourceYaguo || items[0].SourceID != "51" {
-		t.Fatalf("yaguo catalog identity is wrong: %+v", items[0])
-	}
-	if items[0].DisplayTitle() != "女神的近身高手" || !more {
-		t.Fatalf("yaguo catalog metadata is wrong: %+v more=%v", items[0], more)
-	}
-
-	drama, chapters, err := d.fetchYaguoDetail(context.Background(), "51")
-	if err != nil || len(chapters) != 2 {
-		t.Fatalf("yaguo detail failed: %+v %v", chapters, err)
-	}
-	if chapters[0].ID != "yaguo:51:1" || chapters[0].Source != sourceYaguo || chapters[0].VideoURL != "http://cdn.example.cn/1.mp4" {
-		t.Fatalf("yaguo chapter is wrong: %+v", chapters[0])
-	}
-	if got := chapters[0].EpisodeString(1); got != "1" {
-		t.Fatalf("yaguo episode number is wrong: %q", got)
-	}
-	if drama.ReleaseStatus != "finished" {
-		t.Fatalf("yaguo release status is wrong: %q", drama.ReleaseStatus)
-	}
-
-	found, err := d.searchYaguo(context.Background(), "样本")
-	if err != nil || len(found) != 1 || found[0].ID != "yaguo:77" {
-		t.Fatalf("yaguo search failed: %+v %v", found, err)
-	}
-}
-
 func TestDuanjuGuanguoPostsJSONBodyAndReadsEpisodes(t *testing.T) {
 	d, server := duanjuFixtureDownloader(t, func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Content-Type", "application/json")
@@ -161,13 +108,13 @@ func TestDuanjuMaccmsParsesCardsAndPlaylist(t *testing.T) {
 		<span class="meta-post-type2">更新至12集</span></div>
 		</div></body></html>`))
 	})
-	d.providerHosts[sourceWuguo] = server.URL
+	d.providerHosts[sourceMiguo] = server.URL
 
-	items, more, err := d.fetchMaccmsCatalogPage(context.Background(), sourceWuguo, 1, "/type/duanju.html")
-	if err != nil || len(items) != 1 || !more {
+	items, _, err := d.fetchMaccmsCatalogPage(context.Background(), sourceMiguo, 1, "/type/duanju.html")
+	if err != nil || len(items) != 1 {
 		t.Fatalf("maccms catalog failed: %+v %v", items, err)
 	}
-	if items[0].ID != "wuguo:100" || items[0].Source != sourceWuguo {
+	if items[0].ID != "miguo:100" || items[0].Source != sourceMiguo {
 		t.Fatalf("maccms card identity is wrong: %+v", items[0])
 	}
 	if items[0].Cover != server.URL+"/pic/100.jpg" {
@@ -177,7 +124,7 @@ func TestDuanjuMaccmsParsesCardsAndPlaylist(t *testing.T) {
 		t.Fatalf("maccms episode count is wrong: %+v", items[0].EpisodeCount)
 	}
 
-	drama, chapters, err := d.fetchMaccmsDetail(context.Background(), sourceWuguo, "100")
+	drama, chapters, err := d.fetchMaccmsDetail(context.Background(), sourceMiguo, "100")
 	if err != nil || len(chapters) != 2 {
 		t.Fatalf("maccms detail failed: %+v %v", chapters, err)
 	}
@@ -261,7 +208,7 @@ func TestDuanjuMaccmsAcceptsHashedClassNamesAndWidenedEpisodes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cards := maccmsCards(document, sourceHuaguo, "https://www.example.cn")
+	cards := maccmsCards(document, sourceMiguo, "https://www.example.cn")
 	if len(cards) != 1 || cards[0].SourceID != "20523" {
 		t.Fatalf("hashed class cards are wrong: %+v", cards)
 	}
@@ -288,8 +235,7 @@ func TestDuanjuMaccmsAcceptsHashedClassNamesAndWidenedEpisodes(t *testing.T) {
 
 func TestDuanjuMaccmsDetailCandidatesMatchLiveSites(t *testing.T) {
 	cases := map[string]string{
-		sourceWuguo:  "https://www.example.cn/index.php/vod/detail/id/45856.html",
-		sourceHuaguo: "https://www.example.cn/zywview/20523.html",
+		sourceMiguo: "https://www.example.cn/voddetail/45856.html",
 	}
 	for source, want := range cases {
 		got := maccmsDetailCandidates(source, "https://www.example.cn", firstNumericTail(want))
@@ -341,7 +287,7 @@ func TestDuanjuHeguoParsesNextDataWrappedResponses(t *testing.T) {
 }
 
 func TestDuanjuSearchAndPagingSupportMatchesCatalog(t *testing.T) {
-	supported := []string{sourceYaguo, sourceMaoguo, sourceFanguo, sourceGuanguo, sourceHeguo, sourceXingguo, sourceHuaguo, sourceWuguo}
+	supported := []string{sourceMaoguo, sourceFanguo, sourceGuanguo, sourceHeguo, sourceXingguo}
 	for _, source := range supported {
 		if !duanjuSupportsSearch(source) {
 			t.Fatalf("%s should support online search", source)
@@ -360,16 +306,6 @@ func TestDuanjuSearchAndPagingSupportMatchesCatalog(t *testing.T) {
 	}
 }
 
-func TestDuanjuBrowseAllSourcesKeepOneFeed(t *testing.T) {
-	if !duanjuBrowsesAllInOneFeed(sourceYaguo) {
-		t.Fatal("yaguo pages its whole catalog through the empty feed")
-	}
-	for _, source := range []string{sourceMaoguo, sourceFanguo, sourceHeguo, sourceXingguo} {
-		if duanjuBrowsesAllInOneFeed(source) {
-			t.Fatalf("%s only exposes part of its catalog without a category", source)
-		}
-	}
-}
 
 func TestDuanjuMaoguoSearchSignatureFollowsReferenceOrder(t *testing.T) {
 	want := duanjuMD5("extend=page=1read_preference=0track_id=" + duanjuMaoguoTrackID + "wd=都市" + duanjuMaoguoKey)
@@ -389,7 +325,7 @@ func TestDuanjuMaccmsFallsBackToDetailAnchors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cards := maccmsCards(document, sourceWuguo, "https://www.example.cn")
+	cards := maccmsCards(document, sourceMiguo, "https://www.example.cn")
 	if len(cards) != 1 || cards[0].SourceID != "269321" {
 		t.Fatalf("anchor fallback cards are wrong: %+v", cards)
 	}
@@ -402,10 +338,10 @@ func TestDuanjuMaccmsFallsBackToDetailAnchors(t *testing.T) {
 }
 
 func TestDuanjuRejectsMismatchedSourceIDsAndCategories(t *testing.T) {
-	if split, id, ok := splitProviderDramaID("yaguo:51"); !ok || split != sourceYaguo || id != "51" {
+	if split, id, ok := splitProviderDramaID("maoguo:51"); !ok || split != sourceMaoguo || id != "51" {
 		t.Fatalf("duanju drama id split failed: %q %q %v", split, id, ok)
 	}
-	if _, _, ok := splitProviderDramaID("yaguo:"); ok {
+	if _, _, ok := splitProviderDramaID("maoguo:"); ok {
 		t.Fatal("duanju accepted an empty source id")
 	}
 	if split, _, ok := splitProviderDramaID("unknown:1"); ok {
@@ -425,11 +361,11 @@ func TestDuanjuRejectsMismatchedSourceIDsAndCategories(t *testing.T) {
 func TestDuanjuSourceAvailabilityFollowsBuildVariant(t *testing.T) {
 	previous := buildAllSources
 	buildAllSources = "false"
-	if nativeSourceAvailable(sourceYaguo) {
+	if nativeSourceAvailable(sourceMaoguo) {
 		t.Fatal("hongguo-only build must not expose duanju sources")
 	}
 	buildAllSources = "true"
-	if !nativeSourceAvailable(sourceYaguo) || !nativeSourceAvailable(sourceWuguo) {
+	if !nativeSourceAvailable(sourceMaoguo) || !nativeSourceAvailable(sourceMiguo) {
 		t.Fatal("all-sources build must expose duanju sources")
 	}
 	buildAllSources = previous
@@ -617,12 +553,12 @@ func TestXingguoWalkDrivesTheWholeCatalogUpdate(t *testing.T) {
 
 func TestDuanjuMaccmsSourceIDHandlesLineAndPartPaths(t *testing.T) {
 	cases := map[string]string{
-		"https://youavhub.com/index.php/vod/play/id/230548/sid/1/nid/1/": "230548",
-		"https://youavhub.com/index.php/vod/play/id/230548/sid/2/nid/1/": "230548",
+		"https://yese.co/index.php/vod/play/id/230548/sid/1/nid/1/": "230548",
+		"https://yese.co/index.php/vod/play/id/230548/sid/2/nid/1/": "230548",
 		"https://www.llsp.me/vodplay/997313-1-1.html":                    "997313",
 		"https://xqxq1.cc/index.php/vod/play/id/546309.html":             "546309",
 		"https://shiresm.lol/index.php/vod/detail/id/107039.html":        "107039",
-		"https://www.duanju2.com/vod/48557.html":                         "48557",
+		"https://www.yese.co/vod/48557.html":                         "48557",
 	}
 	for input, want := range cases {
 		if got := maccmsSourceIDFromURL(input); got != want {
@@ -649,7 +585,7 @@ func TestDuanjuMaccmsCardsMatchVodlistItems(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	items := maccmsCards(document, sourceYouguo, "https://youavhub.com")
+	items := maccmsCards(document, sourceMiguo, "https://www.example.cn")
 	if len(items) != 2 {
 		t.Fatalf("vodlist_item cards should be parsed, got %d", len(items))
 	}

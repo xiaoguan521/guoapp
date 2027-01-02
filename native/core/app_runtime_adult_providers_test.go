@@ -17,12 +17,10 @@ type providerContractCase struct {
 func maccmsContractCases(t *testing.T) []providerContractCase {
 	t.Helper()
 	queries := map[string]string{
-		sourceMiguo: "剧", sourceShuangguo: "生活", sourceYanguo: "学生",
-		sourceTaoguo: "学生", sourceYouguo: "巨乳", sourceLiuguo: "换脸",
-		sourceMeiguo: "制服", sourceHuaguo: "都市", sourceWuguo: "都市",
-		sourceChengguo: "巨乳", sourceXiaoguo: "巨乳",
+		sourceMiguo: "剧", sourceYanguo: "学生", sourceTaoguo: "学生",
+		sourceLiuguo: "换脸", sourceMeiguo: "制服", sourceXiaoguo: "巨乳",
 		sourceYingguo: "中文字幕", sourceLuguo: "中文字幕",
-		sourceLiguo: "国产", sourceJuguo: "中文字幕", sourceZaoguo: "中文字幕",
+		sourceLiguo: "国产", sourceZaoguo: "中文字幕",
 		sourceMangguo: "视频二区",
 	}
 	var cases []providerContractCase
@@ -59,7 +57,7 @@ func TestMaccmsSourcesAreFullyWired(t *testing.T) {
 		// 只列出首页、没有翻页入口的站源：米果的分类页后续页返回同一批条目，
 		// 樱果与露果则在模板里根本没有分页控件。
 		switch item.source {
-		case sourceMiguo, sourceYingguo, sourceLuguo, sourceLiguo, sourceJuguo,
+		case sourceMiguo, sourceYingguo, sourceLuguo, sourceLiguo,
 			sourceZaoguo, sourceMangguo:
 		default:
 			if !duanjuSupportsPaging(item.source) {

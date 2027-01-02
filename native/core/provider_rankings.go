@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 )
@@ -31,10 +30,6 @@ var rankingBoards = []rankingBoard{
 	{ID: "huangguo-potential", Source: sourceHuangguoAI, Name: "潜力榜", Description: "黄果站点潜力 TOP 20。", path: "potential"},
 	{ID: "huangju-hot", Source: sourceHuangju, Name: "热门榜", Description: "剧果目录热门顺序，按源站返回顺序展示。"},
 	{ID: "huangju-new", Source: sourceHuangju, Name: "最新榜", Description: "剧果最新目录顺序，按源站返回顺序展示。", path: huangjuNewestCategory},
-	{ID: "yeguo-recommend", Source: sourceYeguo, Name: "目录榜", Description: "野果默认目录顺序，按源站返回顺序展示。"},
-	{ID: "dsd-catalog", Source: sourceDSD, Name: "目录榜", Description: "帝果分类目录聚合顺序，按源站返回顺序展示。"},
-	{ID: "yaguo-rank", Source: sourceYaguo, Name: "榜单", Description: "芽果站点官方一级榜单，按源站返回顺序展示。", path: "9"},
-	{ID: "yaguo-theater", Source: sourceYaguo, Name: "剧场榜", Description: "芽果剧场默认顺序，按源站返回顺序展示。", path: "1"},
 	{ID: "maoguo-recommend", Source: sourceMaoguo, Name: "推荐榜", Description: "猫果推荐顺序，按源站返回顺序展示。", path: "0"},
 	{ID: "fanguo-urban", Source: sourceFanguo, Name: "都市榜", Description: "饭果都市分类顺序，按源站返回顺序展示。", path: "都市"},
 	{ID: "fanguo-sweet", Source: sourceFanguo, Name: "甜宠榜", Description: "饭果甜宠分类顺序，按源站返回顺序展示。", path: "甜宠"},
@@ -44,12 +39,6 @@ var rankingBoards = []rankingBoard{
 	{ID: "heguo-xianxia", Source: sourceHeguo, Name: "古装仙侠榜", Description: "河果古装仙侠分类顺序，按源站返回顺序展示。", path: "1102"},
 	{ID: "heguo-romance", Source: sourceHeguo, Name: "现代言情榜", Description: "河果现代言情分类顺序，按源站返回顺序展示。", path: "1145"},
 	{ID: "xingguo-recommend", Source: sourceXingguo, Name: "推荐榜", Description: "星果推荐位顺序，按源站返回顺序展示。", path: "1287"},
-	{ID: "huaguo-drama", Source: sourceHuaguo, Name: "短剧榜", Description: "花果短剧分类顺序，按源站返回顺序展示。", path: "27"},
-	{ID: "wuguo-urban", Source: sourceWuguo, Name: "都市榜", Description: "伍果都市分类顺序，按源站返回顺序展示。", path: "都市"},
-	{ID: "wuguo-counter", Source: sourceWuguo, Name: "逆袭榜", Description: "伍果逆袭分类顺序，按源站返回顺序展示。", path: "逆袭"},
-	{ID: "wuguo-travel", Source: sourceWuguo, Name: "穿越榜", Description: "伍果穿越分类顺序，按源站返回顺序展示。", path: "穿越"},
-	{ID: "wuguo-female", Source: sourceWuguo, Name: "女频榜", Description: "伍果女频分类顺序，按源站返回顺序展示。", path: "女频"},
-	{ID: "wuguo-male", Source: sourceWuguo, Name: "男频榜", Description: "伍果男频分类顺序，按源站返回顺序展示。", path: "男频"},
 	{ID: "chaoguo-hot", Source: sourceChaoguo, Name: "热播榜", Description: "超短剧站点官方热播榜，按站点播放量排序。", upstreamKey: "rank"},
 	{ID: "chaoguo-mainstream", Source: sourceChaoguo, Name: "主流剧情榜", Description: "超短剧主流剧情分类顺序，按源站返回顺序展示。", path: "class:mainstream"},
 	{ID: "chaoguo-adult", Source: sourceChaoguo, Name: "成人向榜", Description: "超短剧成人向分类顺序，按源站返回顺序展示。", path: "class:adult"},
@@ -64,32 +53,18 @@ var rankingBoards = []rankingBoard{
 	{ID: "miguo-anime", Source: sourceMiguo, Name: "动漫榜", Description: "大米星球动漫分类顺序，按源站返回顺序展示。", path: "22"},
 	{ID: "miguo-variety", Source: sourceMiguo, Name: "综艺榜", Description: "大米星球综艺分类顺序，按源站返回顺序展示。", path: "23"},
 	{ID: "miguo-netflix", Source: sourceMiguo, Name: "Netflix榜", Description: "大米星球站点 Netflix 专区顺序，按源站返回顺序展示。", path: "netflix"},
-	{ID: "shuangguo-all", Source: sourceShuangguo, Name: "全部榜", Description: "爽果短剧网全部内容顺序，按源站返回顺序展示。", path: "all"},
-	{ID: "shuangguo-reversal", Source: sourceShuangguo, Name: "反转爽文榜", Description: "爽果反转爽文题材顺序，按源站返回顺序展示。", path: "反转爽文"},
-	{ID: "shuangguo-costume", Source: sourceShuangguo, Name: "古装仙侠榜", Description: "爽果古装仙侠题材顺序，按源站返回顺序展示。", path: "古装仙侠"},
-	{ID: "shuangguo-female", Source: sourceShuangguo, Name: "女频恋爱榜", Description: "爽果女频恋爱题材顺序，按源站返回顺序展示。", path: "女频恋爱"},
-	{ID: "shuangguo-era", Source: sourceShuangguo, Name: "年代穿越榜", Description: "爽果年代穿越题材顺序，按源站返回顺序展示。", path: "年代穿越"},
-	{ID: "shuangguo-romance", Source: sourceShuangguo, Name: "现代言情榜", Description: "爽果现代言情题材顺序，按源站返回顺序展示。", path: "现代言情"},
-	{ID: "shuangguo-urban", Source: sourceShuangguo, Name: "现代都市榜", Description: "爽果现代都市题材顺序，按源站返回顺序展示。", path: "现代都市"},
-	{ID: "shuangguo-short", Source: sourceShuangguo, Name: "短剧榜", Description: "爽果短剧题材顺序，按源站返回顺序展示。", path: "短剧"},
 	{ID: "yanguo-japan", Source: sourceYanguo, Name: "日本榜", Description: "艳果日本分类顺序，按源站返回顺序展示。", path: "44"},
 	{ID: "yanguo-domestic", Source: sourceYanguo, Name: "国产榜", Description: "艳果国产分类顺序，按源站返回顺序展示。", path: "46"},
 	{ID: "yanguo-subtitle", Source: sourceYanguo, Name: "字幕榜", Description: "艳果中文字幕分类顺序，按源站返回顺序展示。", path: "53"},
 	{ID: "taoguo-domestic", Source: sourceTaoguo, Name: "国产榜", Description: "桃果国产精品分类顺序，按源站返回顺序展示。", path: "1"},
 	{ID: "taoguo-japan", Source: sourceTaoguo, Name: "日本榜", Description: "桃果日本无码分类顺序，按源站返回顺序展示。", path: "14"},
 	{ID: "taoguo-subtitle", Source: sourceTaoguo, Name: "字幕榜", Description: "桃果中文字幕分类顺序，按源站返回顺序展示。", path: "25"},
-	{ID: "youguo-japan", Source: sourceYouguo, Name: "日本榜", Description: "柚果日本AV分类顺序，按源站返回顺序展示。", path: "22"},
-	{ID: "youguo-subtitle", Source: sourceYouguo, Name: "字幕榜", Description: "柚果中文字幕分类顺序，按源站返回顺序展示。", path: "23"},
-	{ID: "youguo-face", Source: sourceYouguo, Name: "换脸榜", Description: "柚果AI换脸分类顺序，按源站返回顺序展示。", path: "45"},
 	{ID: "liuguo-face", Source: sourceLiuguo, Name: "换脸榜", Description: "榴果明星换脸分类顺序，按源站返回顺序展示。", path: "10"},
 	{ID: "liuguo-domestic", Source: sourceLiuguo, Name: "国产榜", Description: "榴果国产精品分类顺序，按源站返回顺序展示。", path: "3"},
 	{ID: "liuguo-subtitle", Source: sourceLiuguo, Name: "字幕榜", Description: "榴果中文字幕分类顺序，按源站返回顺序展示。", path: "23"},
 	{ID: "meiguo-picks", Source: sourceMeiguo, Name: "精品榜", Description: "美果精品推荐分类顺序，按源站返回顺序展示。", path: "4"},
 	{ID: "meiguo-subtitle", Source: sourceMeiguo, Name: "字幕榜", Description: "美果中文字幕分类顺序，按源站返回顺序展示。", path: "3"},
 	{ID: "meiguo-japan", Source: sourceMeiguo, Name: "日韩榜", Description: "美果日韩专区分类顺序，按源站返回顺序展示。", path: "6"},
-	{ID: "chengguo-japan", Source: sourceChengguo, Name: "日韩榜", Description: "城果日韩电影分类顺序，按源站返回顺序展示。", path: "1"},
-	{ID: "chengguo-west", Source: sourceChengguo, Name: "欧美榜", Description: "城果欧美视频分类顺序，按源站返回顺序展示。", path: "2"},
-	{ID: "chengguo-anime", Source: sourceChengguo, Name: "动漫榜", Description: "城果动漫精品分类顺序，按源站返回顺序展示。", path: "4"},
 	{ID: "xiaoguo-asia", Source: sourceXiaoguo, Name: "亚洲榜", Description: "宵果亚洲情色分类顺序，按源站返回顺序展示。", path: "1"},
 	{ID: "yingguo-japan", Source: sourceYingguo, Name: "日本榜", Description: "樱果日本中字分类顺序，按源站返回顺序展示。", path: "28"},
 	{ID: "yingguo-domestic", Source: sourceYingguo, Name: "国产榜", Description: "樱果国产精品分类顺序，按源站返回顺序展示。", path: "20"},
@@ -97,8 +72,6 @@ var rankingBoards = []rankingBoard{
 	{ID: "luguo-japan", Source: sourceLuguo, Name: "日本榜", Description: "露果日本中字分类顺序，按源站返回顺序展示。", path: "51"},
 	{ID: "liguo-domestic", Source: sourceLiguo, Name: "国产榜", Description: "荔果国产分类顺序，按源站返回顺序展示。", path: "20"},
 	{ID: "liguo-japan", Source: sourceLiguo, Name: "日本榜", Description: "荔果日本有码分类顺序，按源站返回顺序展示。", path: "21"},
-	{ID: "juguo-subtitle", Source: sourceJuguo, Name: "字幕榜", Description: "橘果中文字幕分类顺序，按源站返回顺序展示。", path: "66"},
-	{ID: "juguo-relatives", Source: sourceJuguo, Name: "乱伦榜", Description: "橘果家庭乱伦分类顺序，按源站返回顺序展示。", path: "636"},
 	{ID: "zaoguo-domestic", Source: sourceZaoguo, Name: "国产榜", Description: "枣果国产视频分类顺序，按源站返回顺序展示。", path: "29"},
 	{ID: "zaoguo-subtitle", Source: sourceZaoguo, Name: "字幕榜", Description: "枣果中文字幕分类顺序，按源站返回顺序展示。", path: "32"},
 	{ID: "mangguo-top", Source: sourceMangguo, Name: "推荐榜", Description: "芒果视频二区分类顺序，按源站返回顺序展示。", path: "20"},
@@ -150,7 +123,7 @@ func cloneRankingPage(page rankingPage) rankingPage {
 }
 
 func singlePageRankingBoard(board rankingBoard) bool {
-	return board.Source == sourceHuangguoAI || board.Source == sourceDSD
+	return board.Source == sourceHuangguoAI
 }
 
 func rankingDramaWithoutImages(drama Drama) Drama {
@@ -240,7 +213,7 @@ func (d *Downloader) fetchRankingPage(ctx context.Context, board rankingBoard, p
 			return rankingPage{}, err
 		}
 		return parseHuangguoRanking(body, board)
-	case sourceHuangju, sourceYeguo, sourceDSD:
+	case sourceHuangju:
 		return d.fetchCatalogRankingPage(ctx, board, page)
 	case sourceChaoguo:
 		if board.path == "" {
@@ -260,28 +233,12 @@ func (d *Downloader) fetchCatalogRankingPage(ctx context.Context, board rankingB
 		return rankingPage{}, errors.New("该榜单只有一页")
 	}
 	category := board.path
-	if board.Source == sourceYeguo && category == "recommend" {
-		category = ""
-		categories, err := d.fetchYeguoCategories(ctx)
-		if err == nil {
-			for _, item := range categories {
-				if strings.HasPrefix(item.ID, "recommend:") {
-					category = item.ID
-					break
-				}
-			}
-		}
-	}
 	var items []Drama
 	var more bool
 	var err error
 	switch board.Source {
 	case sourceHuangju:
 		items, more, err = d.fetchHuangjuCatalogPage(ctx, page, category, "")
-	case sourceYeguo:
-		items, more, err = d.fetchYeguoCatalogPage(ctx, page, category, "")
-	case sourceDSD:
-		items, more, err = d.fetchDSDCatalogPage(ctx, page, category, "")
 	default:
 		if isDuanjuProviderSource(board.Source) {
 			items, more, err = d.fetchDuanjuCatalogPage(ctx, board.Source, page, category)
@@ -289,9 +246,6 @@ func (d *Downloader) fetchCatalogRankingPage(ctx context.Context, board rankingB
 	}
 	if err != nil {
 		return rankingPage{}, err
-	}
-	if board.Source == sourceDSD {
-		more = false
 	}
 	result := rankingPage{Items: make([]rankingItem, 0, len(items)), HasMore: more}
 	for index, drama := range items {

@@ -136,7 +136,7 @@ void main() {
     addTearDown(() => call({'action': 'release'}));
     applyProxy(call);
 
-    final categories = call({'action': 'categories', 'source': 'chengguo'});
+    final categories = call({'action': 'categories', 'source': 'xiaoguo'});
     expect(categories['ok'], isTrue, reason: 'chinese name: $categories');
     final items = (categories['data'] as Map)['items'] as List;
     expect(items, isNotEmpty);
@@ -157,7 +157,7 @@ void main() {
 
     final catalog = call({
       'action': 'catalog',
-      'source': 'chengguo',
+      'source': 'xiaoguo',
       'category': '1',
       'page': 1,
     });
@@ -218,18 +218,14 @@ void main() {
 
     const sources = <String, String>{
       'miguo': '米果',
-      'shuangguo': '爽果',
       'yanguo': '艳果',
       'taoguo': '桃果',
-      'youguo': '柚果',
       'liuguo': '榴果',
       'meiguo': '美果',
-      'chengguo': '城果',
       'xiaoguo': '宵果',
       'yingguo': '樱果',
       'luguo': '露果',
       'liguo': '荔果',
-      'juguo': '橘果',
       'zaoguo': '枣果',
       'mangguo': '芒果',
     };
@@ -332,20 +328,15 @@ void main() {
 
     // 站源清单必须与 Go 目录一致；这里只校验静态分类可读，不触网。
     const sources = <String, String>{
-      'yaguo': '芽果',
       'miguo': '米果',
-      'shuangguo': '爽果',
       'yanguo': '艳果',
       'taoguo': '桃果',
-      'youguo': '柚果',
       'liuguo': '榴果',
       'meiguo': '美果',
-      'chengguo': '城果',
       'xiaoguo': '宵果',
       'yingguo': '樱果',
       'luguo': '露果',
       'liguo': '荔果',
-      'juguo': '橘果',
       'zaoguo': '枣果',
       'mangguo': '芒果',
     };

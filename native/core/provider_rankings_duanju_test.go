@@ -10,10 +10,10 @@ import (
 
 func TestDuanjuRankingBoardsCoverEverySource(t *testing.T) {
 	want := map[string]int{
-		sourceYaguo: 2, sourceMaoguo: 1, sourceFanguo: 3, sourceGuanguo: 1,
-		sourceHeguo: 3, sourceXingguo: 1, sourceHuaguo: 1,
-		sourceWuguo: 5, sourceChaoguo: 8, sourceMiguo: 6, sourceShuangguo: 8, sourceYanguo: 3, sourceTaoguo: 3, sourceYouguo: 3, sourceLiuguo: 3, sourceMeiguo: 3, sourceChengguo: 3, sourceXiaoguo: 1, sourceYingguo: 2, sourceLuguo: 2, sourceLiguo: 2, sourceJuguo: 2, sourceZaoguo: 2,
-		sourceMangguo: 2,
+		sourceHeguo: 3, sourceXingguo: 1, sourceChaoguo: 8, sourceMiguo: 6,
+		sourceYanguo: 3, sourceTaoguo: 3, sourceLiuguo: 3, sourceMeiguo: 3,
+		sourceXiaoguo: 1, sourceYingguo: 2, sourceLuguo: 2, sourceLiguo: 2,
+		sourceZaoguo: 2, sourceMangguo: 2,
 	}
 	got := map[string]int{}
 	for _, board := range rankingBoards {
@@ -51,7 +51,7 @@ func TestDuanjuRankingBoardCategoriesMatchTheirSource(t *testing.T) {
 }
 
 func TestDuanjuRankingRoutesThroughTheSourceCatalog(t *testing.T) {
-	for _, source := range []string{sourceHuaguo, sourceWuguo} {
+	for _, source := range []string{sourceMiguo} {
 		var board rankingBoard
 		found := false
 		for _, candidate := range rankingBoards {
@@ -133,8 +133,6 @@ func duanjuValidCategory(source, category string) bool {
 
 func duanjuRankingFixture(source string) string {
 	switch source {
-	case sourceHuaguo:
-		return `<html><body><div class="module-item"><a href="/detail/9001.html" title="网页剧"><span class="pic-text">第2集</span></a></div></body></html>`
 	default:
 		return `<html><body><div class="module-item"><a href="/detail/9001.html" title="网页剧"><span class="pic-text">第2集</span></a></div></body></html>`
 	}
