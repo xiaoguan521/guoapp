@@ -63,8 +63,10 @@ class NetworkExit {
   static String describe(String raw) {
     final lower = raw.toLowerCase();
     final String hint;
-    if (lower.contains('http 403') || raw.contains('浏览器验证')) {
-      hint = '站源要求浏览器验证，当前网络出口被判定为可疑';
+    if (raw.contains('Cloudflare 拒绝') || lower.contains('attention required')) {
+      hint = '站源拦截了应用请求（浏览器能打开不代表应用能通过），暂时无法播放';
+    } else if (lower.contains('http 403') || raw.contains('浏览器验证')) {
+      hint = '站源要求浏览器验证，当前请求未能通过';
     } else if (_tlsSignals.any(lower.contains)) {
       hint = '站源重置了连接，当前网络出口被拒绝';
     } else if (lower.contains('timeout') || raw.contains('超时')) {
@@ -72,7 +74,7 @@ class NetworkExit {
     } else {
       return raw;
     }
-    return '$raw\n$hint。切换代理节点或换一条网络后重试，同一出口反复重试不会恢复。';
+    return '$raw\n$hint。同一出口反复重试不会恢复，可稍后再试或换一条网络。';
   }
 
   static Future<bool> active() async {
